@@ -207,9 +207,40 @@ in
   # the shell that is meant to be run (the template's tools, the CI's scripts, the gate and the lab checks it runs): no warning from shellcheck
   shell = pkgs.runCommand "shell" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
     cd ${root}
-    shellcheck -S warning -x nixos/floppy/jellyfin-link/*.sh nixos/jellyfin/sso/*.sh private-repo-template/tools/*.sh .github/scripts/*.sh lab/gate.sh lab/smoke-test.sh lab/brand-test.sh lab/brand-check.sh lab/compute-names.sh
+    shellcheck -S warning -x nixos/floppy/jellyfin-link/*.sh nixos/jellyfin/sso/*.sh private-repo-template/tools/*.sh .github/scripts/*.sh lab/gate.sh lab/smoke-test.sh lab/brand-test.sh lab/brand-check.sh lab/compute-names.sh nixos/modules/wifi-watchdog.sh
     touch $out
   '';
+
+  # the WiFi watchdog (ADR 0019): on with the WiFi (a timer and a service), off when asked, never on without the WiFi; and the script itself against stand-ins for `ip`, `ping` and `systemctl`: an answer clears the count, five silent minutes restart the link once, no route counts as silence
+  wifi-watchdog =
+    let
+      wifiOn = ext [ { tidepool.wifi = { enable = true; interface = "wlan9"; ssid = "x"; }; } ];
+      wifiOff = ext [ { tidepool.wifi = { enable = true; interface = "wlan9"; ssid = "x"; watchdog.enable = false; }; } ];
+      facts = {
+        "the timer and the service exist with the WiFi on" = wifiOn.systemd.timers ? wifi-watchdog && wifiOn.systemd.services ? wifi-watchdog;
+        "they do not when the watchdog is switched off" = !(wifiOff.systemd.timers ? wifi-watchdog) && !(wifiOff.systemd.services ? wifi-watchdog);
+        "they do not exist without the WiFi" = !(base.systemd.timers ? wifi-watchdog);
+        "the threshold reaches the script" = wifiOn.systemd.services.wifi-watchdog.environment.WIFI_MINUTES == "5";
+      };
+      failing = lib.attrNames (lib.filterAttrs (_: ok: !ok) facts);
+    in
+    assert lib.assertMsg (failing == [ ]) "WiFi watchdog: these fail: ${lib.concatStringsSep "; " failing}";
+    pkgs.runCommand "wifi-watchdog" { nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.gawk ]; } ''
+      mkdir bin run; export RUNTIME_DIRECTORY=$PWD/run WIFI_INTERFACE=wlan9 WIFI_MINUTES=3 PATH=$PWD/bin:$PATH
+      printf '#!/bin/sh\n[ -f route ] && echo "default via 192.0.2.1 dev wlan9 proto dhcp"\n' > bin/ip
+      printf '#!/bin/sh\n[ -f pingok ]\n' > bin/ping
+      printf '#!/bin/sh\necho "$@" >> restarts\n' > bin/systemctl
+      chmod +x bin/*
+      run() { bash ${./modules/wifi-watchdog.sh} >/dev/null; }
+      touch route pingok; run; test ! -e restarts; test ! -e run/failures           # the gateway answers: nothing counted
+      rm pingok; run; run; test "$(cat run/failures)" = 2; test ! -e restarts       # silent, below the threshold
+      touch pingok; run; test ! -e run/failures                                    # it answered again: the count is cleared
+      rm pingok; run; run; run; test "$(wc -l < restarts)" = 1                     # three silent minutes in a row: one restart
+      grep -q 'wpa_supplicant-wlan9.service dhcpcd.service' restarts
+      test ! -e run/failures                                                       # and the count starts again
+      rm restarts route; run; run; run; test "$(wc -l < restarts)" = 1             # no route at all counts as silence
+      touch $out
+    '';
 
   # no secret in the tree (the rules are .gitleaks.toml)
   secrets-scan = pkgs.runCommand "secrets-scan" { nativeBuildInputs = [ pkgs.gitleaks ]; } ''

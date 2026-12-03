@@ -62,9 +62,10 @@ The cable is optional and I do not plan to connect one; the design does not push
 
 - Rules that depend on the interface by name: the SSH port is also open on the WiFi interface, from the home network only (a forwarded port arrives on that same interface, so the interface alone would also let the router's forwards in); the NAS and Avahi follow `lanInterface`. A change of interface needs those lines changed together.
 - Seen on real hardware: the firmware loads, the machine reconnects at every boot, the interface counts no receive or transmit error, and a large sustained upload ran at 100 Mbit/s or more while the services kept working.
+- A watchdog (`tidepool.wifi.watchdog`, on by default with the WiFi): every minute one ping to the default gateway of the WiFi interface; after five minutes in a row without an answer (no route counts as silence) it restarts the supplicant and the DHCP client, and the count starts again. I chose a restart of the link and not a reboot: the disks are encrypted, so a reboot would stop at the passphrase prompt on the console, which is worse than a link that is down. A radio that drops off the access point and does not come back by itself is a known failure of WiFi on a machine with no screen; without this nothing brings it back until someone restarts the machine. The script is `modules/wifi-watchdog.sh`; the CI runs it against stand-ins for `ip`, `ping` and `systemctl`.
 - Still to try: the reconnection after a router restart (the address comes from a reservation by the card's address, so it should come back by itself), and Time Machine over the air once it is switched on. The heartbeat to the outside service says so if the machine drops off the network.
 
 ## Consequences
 
-- `modules/hardware.nix` and `modules/wifi.nix`; the private template turns the WiFi on and says how to compute the key; `nas.nix` changed as above.
+- `modules/hardware.nix` and `modules/wifi.nix` (with the watchdog, `modules/wifi-watchdog.sh`); the private template turns the WiFi on and says how to compute the key; `nas.nix` changed as above.
 - [Pending](../pending.md): the SSD's by-id path at fitting time, the router's reservation, the radio on a real card.
