@@ -33,6 +33,7 @@
     ./admin.nix
     ./publish-gate.nix
     ./observability.nix
+    ./grafana.nix
     ./verify.nix
   ];
 }

@@ -35,6 +35,7 @@ in
         { Monitoring = [
           (svc "Prometheus" "https://metrics.${d}" "metrics, queries, rules" { siteMonitor = "http://127.0.0.1:9090/-/healthy"; widget = { type = "prometheus"; url = "http://127.0.0.1:9090"; }; })
           (svc "Alertmanager" "https://alerts.${d}" "alerts, silences, routes" { siteMonitor = "http://127.0.0.1:9093/-/healthy"; })
+          (svc "Grafana" "https://grafana.${d}" "dashboards of the machine" { siteMonitor = "http://127.0.0.1:3000/api/health"; })
         ]; }
         { Machine = [
           (svc "Syncthing" "https://sync.${d}" "file synchronisation" { siteMonitor = "http://127.0.0.1:8384/rest/noauth/health"; })

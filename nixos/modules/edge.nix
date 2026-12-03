@@ -63,6 +63,7 @@ in
       "sync.${d}" = vpnOnly 8384;      # Syncthing's GUI
       "metrics.${d}" = vpnOnly 9090;   # Prometheus
       "alerts.${d}" = vpnOnly 9093;    # Alertmanager
+      "grafana.${d}" = vpnOnly 3000;   # Grafana (grafana.nix): no login, whoever reaches the VPN name sees the dashboards
     };
   };
   networking.firewall.allowedTCPPorts = [ 80 443 ];

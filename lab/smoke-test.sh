@@ -32,6 +32,14 @@ r "a name that is nobody's gets no answer"           000 code nobody.$D
 r "the vault's admin panel is not served"                404 code vault.$D admin
 r "Immich runs on its declared settings"             "https://photos.$D" bash -c "curl -s localhost:2283/api/server/config | jq -r .externalDomain"
 r "Prometheus is ready"                              "Prometheus Server is Ready." bash -c "curl -s localhost:9090/-/ready | tr -d '\n'"
+r "Prometheus keeps its data on the services' dataset" yes bash -c "findmnt -n -o SOURCE /var/lib/prometheus2 | grep -q '\\[/prometheus\\]' && echo yes"
+r "Prometheus scrapes itself"                        1 bash -c "curl -s 'localhost:9090/api/v1/query?query=up%7Bjob%3D%22prometheus%22%7D' | jq -r '.data.result[0].value[1]'"
+r "Grafana answers on the VPN address"               200 curl -sk -o /dev/null -w '%{http_code}' --max-time 10 --resolve grafana.$D:443:10.100.0.1 https://grafana.$D/api/health
+r "Grafana is not served on the public side"         000 code grafana.$D api/health
+r "Grafana: the home dashboard is the machine's"     "The machine" bash -c "curl -s localhost:3000/api/search | jq -r '.[0].title'"
+r "Grafana: anonymous may read the data source"      1 bash -c "curl -s localhost:3000/api/datasources | jq '[.[] | select(.name == \"Prometheus\")] | length'"
+r "Grafana: nobody can write (anonymous is a viewer)" 403 curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"title":"x"}' localhost:3000/api/folders
+r "Grafana: basic authentication gives no rights"    403 curl -s -o /dev/null -w '%{http_code}' -u admin:admin -X POST -H 'Content-Type: application/json' -d '{"title":"x"}' localhost:3000/api/folders
 r "the admin page answers on the VPN address"       200 curl -sk -o /dev/null -w '%{http_code}' --max-time 10 --resolve admin.$D:443:10.100.0.1 https://admin.$D/
 r "the operating system carries the brand's name"    "NAME=Tidepool" grep -E '^NAME=' /etc/os-release
 r "the database answers"                             "1" bash -c "sudo -u postgres psql -tAc 'select 1'"

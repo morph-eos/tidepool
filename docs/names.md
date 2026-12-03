@@ -21,6 +21,7 @@ One domain (`tidepool.domain` in the private `host.nix`), one wildcard certifica
 | `sync.` | the synchronisation's web page | Syncthing GUI |
 | `metrics.` | the measurements and their queries | Prometheus |
 | `alerts.` | the alerts' state and silences | Alertmanager |
+| `grafana.` | dashboards of the machine's state (no login: the VPN is the door) | Grafana |
 | `compute.` (port 8443) | machines and containers | Incus |
 | `admin.` | the page that lists these tools and the services, with a status for each (on by default, reached once the DNS record exists; `tidepool.admin.enable = false` leaves it out: [ADR 0021](decisions/0021-admin-page.md)) | Homepage |
 

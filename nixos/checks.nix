@@ -97,6 +97,13 @@ let
     "the admin page listens on the loopback and is served on the VPN address only" = withAdmin.systemd.services.homepage-dashboard.environment.HOSTNAME == "127.0.0.1"
       && lib.all (l: l.addr == "10.100.0.1") withAdmin.services.nginx.virtualHosts."admin.${withAdmin.tidepool.domain}".listen
       && withAdmin.services.homepage-dashboard.allowedHosts == "admin.${withAdmin.tidepool.domain}";
+    "Grafana is on by default, listens on the loopback and is served on the VPN address only" = base.services.grafana.enable && base.services.grafana.settings.server.http_addr == "127.0.0.1"
+      && lib.all (l: l.addr == "10.100.0.1") base.services.nginx.virtualHosts."grafana.${base.tidepool.domain}".listen;
+    "Grafana has no account: anonymous is a viewer, nothing is created, sign-up and basic authentication are off" = base.services.grafana.settings.security.disable_initial_admin_creation
+      && base.services.grafana.settings."auth.anonymous".enabled && base.services.grafana.settings."auth.anonymous".org_role == "Viewer"
+      && !base.services.grafana.settings.users.allow_sign_up && !base.services.grafana.settings."auth.basic".enabled;
+    "Prometheus keeps two years, on the services' dataset, and the Borg job of everything skips that directory" = base.services.prometheus.retentionTime == "2y"
+      && base.fileSystems."/var/lib/prometheus2".device == "/srv/data/prometheus" && lib.elem "/srv/data/prometheus" base.services.borgbackup.jobs.everything.exclude;
     "Floppy is a container pinned by digest, told the number of the user the machine makes for it" = lib.hasInfix "@sha256:" base.virtualisation.oci-containers.containers.floppy.image
       && base.virtualisation.oci-containers.containers.floppy.environment.PUID == toString base.users.users.tracker.uid;
     "The Borg jobs and the checks name the host the same fixed way, so the lock a dead one leaves is recognised and removed by the next run" = base.services.borgbackup.jobs.everything.environment.BORG_HOST_ID == base.networking.hostName

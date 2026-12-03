@@ -50,7 +50,7 @@ Things not done yet, so they are not lost. Each waits for something I have to do
 
 | Item | Why it waits |
 |---|---|
-| **The admin page on real hardware** ([ADR 0021](decisions/0021-admin-page.md), a trial, on by default): the DNS record `admin`; look at it for a few weeks and decide to keep it, replace it or drop it (and whether Grafana joins it); Nextcloud's status dot may need the router to loop back | the DNS; real hardware |
+| **The admin page on real hardware** ([ADR 0021](decisions/0021-admin-page.md), a trial, on by default): the DNS record `admin`; look at it for a few weeks and decide to keep it, replace it or drop it (Grafana, [ADR 0024](decisions/0024-grafana-on.md), is already one of its entries); Nextcloud's status dot may need the router to loop back | the DNS; real hardware |
 
 ## Updates on real hardware
 
