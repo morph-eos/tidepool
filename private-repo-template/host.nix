@@ -54,6 +54,9 @@
     # services.vaultwarden.webVault.enable = false;   # no web vault in a browser, only the API for the apps and extensions (single sign-on in the apps opens the web vault: with it off only the master password logs in)
     # admin.sshFromLan = "192.168.1.0/24";   # SSH also from the home network, on the LAN interface (needs lanInterface or wifi); key-only login and fail2ban stay on
     # services.syncthing.restoreIdentity = true;   # the device keeps its ID: secrets `syncthing-cert` and `syncthing-key`
+    # Grafana is on by default (ADR 0024): `grafana.<domain>` on the VPN. A private repository adds its own data sources and dashboards (both are lists, they concatenate with the public ones):
+    # services.grafana.provision.datasources.settings.datasources = [ { name = "Mine"; uid = "mine"; type = "prometheus"; access = "proxy"; url = "http://127.0.0.1:8428"; editable = false; } ];
+    # services.grafana.provision.dashboards.settings.providers = [ { name = "mine"; type = "file"; disableDeletion = true; allowUiUpdates = false; options.path = ./dashboards; } ];
     renovate = { enable = false; repositories = [ "OWNER/tidepool" ]; };   # Renovate on this server, for the PUBLIC repository, with a machine user's token (sops secret `renovate-token`)
   };
   fileSystems."/mnt/timemachine" = { device = "/dev/disk/by-id/REPLACE-16tb-part2"; fsType = "ext4"; options = [ "nofail" ]; };

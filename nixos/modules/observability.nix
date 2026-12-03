@@ -177,7 +177,7 @@ in
     enable = true;
     listenAddress = "127.0.0.1";
     webExternalUrl = "https://metrics.${d}/";
-    retentionTime = "30d";
+    retentionTime = "2y";   # on the SSD of the services' data (below), not on the system disk
     globalConfig = { scrape_interval = "30s"; evaluation_interval = "30s"; };
     exporters = {
       node = { enable = true; listenAddress = "127.0.0.1"; enabledCollectors = [ "systemd" ]; extraFlags = [ "--collector.textfile.directory=${metricsDir}" ]; };
@@ -189,6 +189,7 @@ in
     alertmanagers = [ { static_configs = [ { targets = [ "127.0.0.1:9093" ]; } ]; } ];
     scrapeConfigs = [
       { job_name = "node"; static_configs = [ { targets = [ "127.0.0.1:9100" ]; } ]; }
+      { job_name = "prometheus"; static_configs = [ { targets = [ "127.0.0.1:9090" ]; } ]; }   # its own series and samples: the size of the store is read from here
       { job_name = "postgres"; static_configs = [ { targets = [ "127.0.0.1:9187" ]; } ]; }
       (probe "https" "https" ([ "https://vault.${d}/alive" "https://cloud.${d}/status.php" "https://photos.${d}/api/server/ping" "https://media.${d}/health" "https://backup.${d}/" ] ++ lib.optional cfg.services.floppy.enable "https://track.${d}/health/"))
       (probe "caa" "caa" [ "1.1.1.1" ])   # the CAA record, asked of a public resolver, as a CA would see it
@@ -226,8 +227,13 @@ in
       };
     };
   };
+  # The metrics store lives with the other services' data, on the SSD, not on the system disk: the module keeps it in /var/lib/prometheus2 and has no option for another place, so that directory is a bind mount of
+  # /srv/data/prometheus (the pattern of vms.nix). Borg skips it (backup.nix). On a machine that already has history in /var/lib/prometheus2, stop Prometheus and copy it into /srv/data/prometheus before the switch.
+  fileSystems."/var/lib/prometheus2" = { device = "/srv/data/prometheus"; fsType = "none"; options = [ "bind" "nofail" ]; depends = [ "/srv/data" ]; };
+  systemd.tmpfiles.rules = [ "d /srv/data/prometheus 0700 prometheus prometheus -" ];
   # Alertmanager runs as a dynamic user: systemd hands it the two secrets as credentials (they never enter the Nix store and are readable by that unit only)
   systemd.services = {
+    prometheus.unitConfig.RequiresMountsFor = "/var/lib/prometheus2";
     alertmanager.serviceConfig.LoadCredential = [
       "smtp-password:${config.sops.secrets.smtp-password.path}"
       "heartbeat-url:${config.sops.secrets.heartbeat-url.path}"

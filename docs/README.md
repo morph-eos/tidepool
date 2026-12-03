@@ -50,6 +50,7 @@ One record per decision, with what was measured. A later change is an **Update**
 | [0021](decisions/0021-admin-page.md) | one admin page, on the VPN, for the private tools (a trial) |
 | [0022](decisions/0022-the-tv-session.md) | the TV session: GNOME started by itself, for a user with almost no rights |
 | [0023](decisions/0023-floppy.md) | Floppy: a private tracker for what is watched, read and played, behind the single sign-on |
+| [0024](decisions/0024-grafana-on.md) | Grafana on by default, on the VPN only, read-only and provisioned from code; Prometheus kept for two years on the services' SSD |
 
 ## Reference material
 - [gates/](gates/): the questions asked of the real machine before the design (the storage inventory and its results).
