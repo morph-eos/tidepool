@@ -38,7 +38,8 @@ let
     # the plugin's settings follow the declaration (the client's id and secret, the address); what is in the file besides those four fields, the links between Nextcloud's users and Jellyfin's among them, stays. A failure is told and does not stop Jellyfin
     ${../jellyfin/sso/sso-config.sh} --config-dir ${pluginsDir}/configurations --provider ${cfg.jellyfin.provider} --endpoint https://cloud.${d} --client-id ${lib.escapeShellArg (idOf "jellyfin")} --secret-file ${config.sops.secrets.${cfg.clients.jellyfin.secret}.path} --adopt || echo "the plugin's settings were not written (exit $?)"
   '';
-  script = pkgs.writeShellScript "nextcloud-oidc-clients" ("set -euo pipefail\n" + lib.concatStrings (lib.mapAttrsToList (n: c: register (idOf n) c) cfg.clients));
+  # The oidc app asks each user for consent to the scopes on the first login since its 2.6.0 (on by default; the clients here are the machine's own programs). `allow_user_settings = no` keeps the sign-in as it was: no consent page.
+  script = pkgs.writeShellScript "nextcloud-oidc-clients" ("set -euo pipefail\n${occ} config:app:set oidc allow_user_settings --value=no >/dev/null\n" + lib.concatStrings (lib.mapAttrsToList (n: c: register (idOf n) c) cfg.clients));
 in
 {
   options.tidepool.sso = {

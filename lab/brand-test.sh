@@ -46,7 +46,7 @@ r "a brand that names everything: every title and label is its own" "Pippo Nuvol
 r "only the name changed: every service is <name> and its default label" "Pippo Cloud|Pippo Photos|Pippo Media|Pippo Track" ev 'a = mk [ { tidepool.brand.name = "Pippo"; } ]; p = a.tidepool.brand.product; in "${p.cloud}|${p.photos}|${p.media}|${p.track}"'
 # the single sign-on and Immich's declared settings
 r "the unit that registers the single sign-on clients ran"     "active" systemctl is-active nextcloud-oidc-clients
-r "Nextcloud knows the Immich client"                          "Immich" bash -c "sudo nextcloud-occ oidc:list | jq -r '.[0].name'"
+r "Nextcloud knows the Immich client"                          "Immich" bash -c "sudo nextcloud-occ oidc:list | jq -r '.[] | select(.name == \"Immich\") | .name'"
 r "the discovery document is answered at the address Immich asks" "200" curl -sk -o /dev/null -w '%{http_code}' --resolve cloud.lab.test:443:127.0.0.1 https://cloud.lab.test/.well-known/openid-configuration
 r "Immich reads its settings from the declared file"           "Sign in with SSO" bash -c "curl -s localhost:2283/api/server/config | jq -r .oauthButtonText"
 r "Immich's external domain is the declared one"               "https://photos.lab.test" bash -c "curl -s localhost:2283/api/server/config | jq -r .externalDomain"
