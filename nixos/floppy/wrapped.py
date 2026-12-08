@@ -533,7 +533,9 @@ def table(rows, style="", extra=""):
 
 
 def small(url):
-    """The catalogues' smaller renditions: a recap does not need posters at full size."""
+    """The catalogues' smaller renditions (a recap does not need posters at full size), always over https."""
+    if url.startswith("http://"):   # some catalogues' addresses are recorded without it
+        url = "https://" + url[len("http://"):]
     for old, new in (("/t_original/", "/t_cover_big/"), ("/t/p/w500/", "/t/p/w185/"), ("/t/p/original/", "/t/p/w185/")):
         url = url.replace(old, new)
     if urllib.parse.urlsplit(url).hostname == "coverartarchive.org":
