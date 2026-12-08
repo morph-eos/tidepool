@@ -565,7 +565,7 @@ def shelf(items, cols, w, h):
         for image, title, caption in items[i:i + cols]:
             cap = f'<div style="font-size:11px;color:{MUTED};line-height:1.3">{esc(caption)}</div>' if caption else ""
             cells += (f'<td width="{100 // cols}%" valign="top" align="center" style="padding:6px 3px;overflow-wrap:anywhere">{cover(image, title, w, h, fluid=True)}'
-                      f'<div style="font-size:12px;color:{INK};font-weight:600;line-height:1.3;margin-top:5px">{esc(title if len(title) <= 34 else title[:32] + "…")}</div>{cap}</td>')
+                      f'<div style="font-size:12px;color:{INK};font-weight:600;line-height:1.3;margin-top:5px">{esc(title if len(title) <= 70 else title[:68] + "…")}</div>{cap}</td>')
         cells += f'<td width="{100 // cols}%"></td>' * (cols - len(items[i:i + cols]))
         rows += f"<tr>{cells}</tr>"
     return table(rows, "margin-top:6px;table-layout:fixed")
