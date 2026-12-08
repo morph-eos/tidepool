@@ -9,8 +9,8 @@ Two sources, because the two kinds of things are tracked differently:
   - games, board games, books, comics, manga: the library, one record per playthrough or reading, with a total (minutes, pages,
     chapters, plays) and the dates it started and ended. The total is spread evenly over the days between the two dates and only
     the part that falls in the year counts. Something still in progress runs until today; something stopped with no end date
-    counts on its start date; something with no date at all cannot be placed in any year, and the email says so. What was
-    finished with no hours or pages recorded is listed too: it would otherwise be invisible.
+    counts on its start date; something with no date at all cannot be placed in any year and is left out. What was finished
+    in the year is shown even with no hours or pages recorded; what was only started, with nothing recorded, is not.
 
 What it borrows, and from whom (the way the hosted recaps are built, not their look):
   - Spotify Wrapped and YouTube Music Recap: one big number per card, ranked lists with pictures, the first artist's own card,
@@ -19,19 +19,26 @@ What it borrows, and from whom (the way the hosted recaps are built, not their l
   - Letterboxd and Trakt year reviews: films and hours, first and last of the year, rewatches, series finished.
   - Goodreads "Year in Books" and Steam Replay: what was finished, pages, hours per game.
 
-Everything is computed here at the time of sending; nothing is stored.
+Everything is computed here at the time of sending; nothing is stored. The covers are fetched then and travel inside the mail
+(inside the file for a preview), so they show even where a mail client blocks remote pictures.
 
 Usage:
   FLOPPY_URL=https://track.example.org FLOPPY_TOKEN_FILE=/path/token  wrapped.py --year 2026 --out wrapped.html          # preview only
   ... wrapped.py --year 2026 --send --to me@example.org --from "Recap <recap@example.org>" --smtp-host smtp.example.org --smtp-user USER --smtp-password-file /path/pw
 """
 import argparse
+import base64
 import collections
+import concurrent.futures
 import datetime as dt
 import html
+import http.client
+import ipaddress
 import json
 import os
+import re
 import smtplib
+import socket
 import ssl
 import sys
 import urllib.error
@@ -250,12 +257,10 @@ class Title:
         self.estimated = self.touched = self.finished = False
         self.since = None
         self.score = None
-        self.undated_amount = 0.0
         for p in plays:
             self.score = self.score or p.score
             share = p.months(year, today)
             if share is None:
-                self.undated_amount += p.amount
                 continue
             per_month, part = share
             before = p.months(year - 1, today)[0]
@@ -274,8 +279,7 @@ class Title:
             if p.finished_on and p.finished_on.year == year:
                 self.finished = True
         self.new = bool(self.since and self.since.year == year)
-        self.ever_dated_finish = any(p.finished_on for p in plays)
-        self.undated_finish = not self.ever_dated_finish and any(p.status == "Completed" for p in plays)
+        self.shown = self.touched and (self.finished or self.amount >= 1)
 
 
 def library_titles(plays, year, today):
@@ -478,12 +482,9 @@ def compute(data, year, tz):
     if s["music"]:
         s["music"]["tracks"] = data["top_tracks"]
     s["screen"] = {k: screen_stats(k, by_kind[k], data["finished_series"]) for k in ("movie", "tv", "anime", "podcast", "video") if by_kind.get(k)}
-    s["games"] = [t for t in games if t.touched]
-    s["game_hours_undated"] = sorted((t for t in games if t.undated_amount >= 60), key=lambda t: -t.undated_amount)
-    s["board"] = [t for t in titles if t.kind == "board" and t.touched]
-    s["read"] = sorted((t for t in titles if t.kind == "read" and t.touched), key=lambda t: (not t.finished, -t.amount))
-    s["undated_finished"] = {mt: sorted((t for t in titles if t.media_type == mt and t.undated_finish), key=lambda t: t.title.casefold())
-                             for mt in ("game", "book", "comic", "manga", "boardgame")}
+    s["games"] = [t for t in games if t.shown]
+    s["board"] = [t for t in titles if t.kind == "board" and t.shown]
+    s["read"] = sorted((t for t in titles if t.kind == "read" and t.shown), key=lambda t: (not t.finished, -t.amount))
     s["persona"] = persona(s)
     return s
 
@@ -771,7 +772,7 @@ def approx(t):
 
 def section_games(s):
     games = s["games"]
-    if not games and not s["game_hours_undated"]:
+    if not games:
         return ""
     color = COLOR["game"]
     timed = [t for t in games if t.amount >= 1]
@@ -794,10 +795,6 @@ def section_games(s):
     if done:
         body += heading(f"Finiti nel {s['year']}")
         body += shelf([(t.image, t.title, (approx(t) + hm(t.amount)) if t.amount >= 1 else "ore non segnate") for t in done[:12]], 4, 92, 123)
-    quiet = [t for t in games if t.amount < 1 and not t.finished]
-    if quiet:
-        body += heading("Passati di qui, senza ore segnate")
-        body += shelf([(t.image, t.title, "nuovo" if t.new else "") for t in quiet[:12]], 4, 92, 123)
     out = []
     new = [t for t in games if t.new]
     if new:
@@ -811,10 +808,6 @@ def section_games(s):
     if ch and total:
         out.append(f"Tempo: {esc(ch)}")
     body += facts(out)
-    if s["game_hours_undated"]:
-        listed = ", ".join(f"{b(t.title)} ({hm(t.undated_amount)})" for t in s["game_hours_undated"][:6])
-        body += (f'<div style="margin-top:14px;background:#fff6d6;border-radius:10px;padding:12px 14px;font-size:14px;color:{INK};line-height:1.5">'
-                 f'<b>Ore fuori dal conto.</b> Non hanno nessuna data, quindi non so quante siano del {s["year"]}: {listed}. Con una data d\'inizio nel tracker entrano, divise tra gli anni.</div>')
     if any(t.estimated for t in games):
         body += (f'<div style="margin-top:10px;font-size:12px;color:{FAINT};line-height:1.45">≈ partita a cavallo di più anni: le ore sono divise in parti uguali tra i giorni, dall\'inizio alla fine '
                  f'(o a oggi se è in corso), e qui conta solo il {s["year"]}.</div>')
@@ -838,26 +831,10 @@ def section_shelf(title, kind, titles, s):
     if done:
         body += heading(f"Finiti nel {s['year']}") + shelf([(t.image, t.title, amount_text(t) or "finito") for t in done[:12]], 4, 92, 138)
     if other:
-        body += heading("In lettura o passati di qui" if kind == "read" else "Giocati") + shelf([(t.image, t.title, amount_text(t)) for t in other[:12]], 4, 92, 138)
+        body += heading("In lettura" if kind == "read" else "Giocati") + shelf([(t.image, t.title, amount_text(t)) for t in other[:12]], 4, 92, 138)
     pages = sum(t.amount for t in titles if t.media_type == "book")
     big = plural(len(done), "finito", "finiti") if done else plural(len(titles), "titolo", "titoli")
     return card(title, COLOR[kind], body, big, f"{plural(pages, 'pagina', 'pagine')} di libri" if pages >= 1 else None)
-
-
-def section_undated(s):
-    names = {"game": "Giochi", "book": "Libri", "comic": "Fumetti", "manga": "Manga", "boardgame": "Giochi da tavolo"}
-    body = ""
-    total = 0
-    for mt, label in names.items():
-        titles = s["undated_finished"].get(mt) or []
-        if not titles:
-            continue
-        total += len(titles)
-        listed = " · ".join(esc(t.title) + (f" ({hm(t.undated_amount)})" if mt == "game" and t.undated_amount >= 60 else "") for t in titles)
-        body += heading(f"{label} ({len(titles)})") + f'<div style="margin-top:4px;font-size:13px;color:{INK};line-height:1.7">{listed}</div>'
-    if not total:
-        return ""
-    return card("Finiti, chissà quando", "#4b5565", body, num(total), "Segnati come finiti ma senza una data: non entrano nel conto dell'anno, però sono tuoi. Una data nel tracker li rimette al loro posto.")
 
 
 # --- the year as a whole -------------------------------------------------------------------------------------------------------
@@ -923,7 +900,6 @@ def build(s, name):
     parts.append(section_games(s))
     parts.append(section_shelf(LABEL["read"], "read", s["read"], s))
     parts.append(section_shelf(LABEL["board"], "board", s["board"], s))
-    parts.append(section_undated(s))
 
     out = []
     if s.get("busiest_day"):
@@ -942,8 +918,7 @@ def build(s, name):
                    f'<div style="color:{INK};font-size:14px">{esc(why)}</div></div>' for icon, n, why in s["persona"])
     parts.append(slide("linear-gradient(160deg,#eaff7a,#9ff0d0)", "#eaff7a", f'<div style="font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:{INK}">E tu, quest\'anno, sei…</div>{pers}'))
 
-    foot = (f'<div style="color:{FAINT};font-size:12px;text-align:center;margin:6px 0 24px;line-height:1.5">Calcolato sul tuo server dal tuo tracker, per il {year}. '
-            f'Le copertine si caricano dai cataloghi.<br>{esc(name)}</div>')
+    foot = f'<div style="color:{FAINT};font-size:12px;text-align:center;margin:6px 0 24px;line-height:1.5">Calcolato sul tuo server dal tuo tracker, per il {year}.<br>{esc(name)}</div>'
     return (f'<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Il tuo {year}</title></head>'
             f'<body style="margin:0;background:#f1f2f6;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">'
             + table(f'<tr><td align="center" style="padding:18px 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px"><tr><td>{"".join(parts)}{foot}</td></tr></table></td></tr>')
@@ -965,6 +940,71 @@ def text_version(s):
     lines.append("Il carattere: " + ", ".join(n for _, n, _ in s["persona"]))
     lines.append("Apri la versione HTML per il resto.")
     return "\n".join(lines)
+
+
+# --- the covers, fetched once and carried along ----------------------------------------------------------------------------------
+def public_https(url):
+    """Only an https address on the public internet: the addresses come from what people typed into the tracker."""
+    u = urllib.parse.urlsplit(url)
+    if u.scheme != "https" or not u.hostname:
+        return False
+    try:
+        found = socket.getaddrinfo(u.hostname, u.port or 443, proto=socket.IPPROTO_TCP)
+    except (OSError, ValueError):
+        return False
+    return all(ipaddress.ip_address(a[4][0].split("%")[0]).is_global for a in found)
+
+
+class PublicRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if newurl.startswith("http://"):
+            newurl = "https://" + newurl[len("http://"):]
+        return super().redirect_request(req, fp, code, msg, headers, newurl) if public_https(newurl) else None
+
+
+def fetch_image(url, limit=600_000, attempts=3):
+    if not public_https(url):
+        return None
+    opener = urllib.request.build_opener(PublicRedirects)
+    for _ in range(attempts):   # the picture hosts are free services and now and then one request fails
+        try:
+            with opener.open(urllib.request.Request(url, headers={"User-Agent": "yearly-recap/1.0"}), timeout=30) as r:
+                kind, data = r.headers.get_content_type(), r.read(limit + 1)
+        except (OSError, ValueError, http.client.HTTPException):
+            continue
+        return (kind.split("/")[1], data) if kind.startswith("image/") and len(data) <= limit else None
+    return None
+
+
+def fetch_covers(page, budget=6_000_000):
+    """{address as written in the page: (image subtype, bytes)}. What cannot be fetched stays a remote picture."""
+    written = list(dict.fromkeys(re.findall(r'<img src="(https://[^"]+)"', page)))
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        got = pool.map(fetch_image, (html.unescape(u) for u in written))
+    out, used = {}, 0
+    for url, image in zip(written, got, strict=True):
+        if image and used + len(image[1]) <= budget:
+            out[url] = image
+            used += len(image[1])
+    return out
+
+
+def with_sources(page, sources):
+    for url, source in sources.items():
+        page = page.replace(f'<img src="{url}"', f'<img src="{source}"')
+    return page
+
+
+def message(subject, sender, to, text, page, covers):
+    m = EmailMessage()
+    m["Subject"], m["From"], m["To"] = subject, sender, to
+    m.set_content(text)
+    cids = {url: f"cover{i}.{os.urandom(8).hex()}@recap" for i, url in enumerate(covers)}
+    m.add_alternative(with_sources(page, {url: "cid:" + cid for url, cid in cids.items()}), subtype="html")
+    part = m.get_payload()[1]
+    for url, (subtype, data) in covers.items():
+        part.add_related(data, maintype="image", subtype=subtype, cid=f"<{cids[url]}>")
+    return m
 
 
 # --- main ----------------------------------------------------------------------------------------------------------------------
@@ -1025,17 +1065,16 @@ def main():
         return
     s = compute(data, y, tz)
     page = build(s, a.name)
+    covers = fetch_covers(page) if a.out or a.send else {}
     if a.out:
-        open(a.out, "w", encoding="utf-8").write(page)
-        print(f"wrote {a.out} ({len(page)} bytes)")
+        whole = with_sources(page, {u: f"data:image/{kind};base64,{base64.b64encode(data).decode()}" for u, (kind, data) in covers.items()})
+        open(a.out, "w", encoding="utf-8").write(whole)
+        print(f"wrote {a.out} ({len(whole)} bytes, {len(covers)} covers inside)")
     if a.send:
         if not (a.to and a.sender and a.smtp_host):
             sys.exit("--send needs --to, --from and --smtp-host")
-        m = EmailMessage()
-        m["Subject"] = a.subject or f"Il tuo {y}: {hours(s['total_minutes'])} ore tra musica, film, giochi e letture"
-        m["From"], m["To"] = a.sender, a.to
-        m.set_content(text_version(s))
-        m.add_alternative(page, subtype="html")
+        subject = a.subject or f"Il tuo {y}: {hours(s['total_minutes'])} ore tra musica, film, giochi e letture"
+        m = message(subject, a.sender, a.to, text_version(s), page, covers)
         pw = open(a.smtp_password_file).read().strip() if a.smtp_password_file else None
         with smtplib.SMTP(a.smtp_host, a.smtp_port, timeout=60) as c:
             if not a.smtp_plain:
