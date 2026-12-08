@@ -535,7 +535,7 @@ def small(url):
     """The catalogues' smaller renditions: a recap does not need posters at full size."""
     for old, new in (("/t_original/", "/t_cover_big/"), ("/t/p/w500/", "/t/p/w185/"), ("/t/p/original/", "/t/p/w185/")):
         url = url.replace(old, new)
-    if "coverartarchive.org" in url:
+    if urllib.parse.urlsplit(url).hostname == "coverartarchive.org":
         url = url.replace("-500.", "-250.")
     return url
 
