@@ -74,10 +74,14 @@ def day_name(d):
 
 # --- reading Floppy ------------------------------------------------------------------------------------------------------------
 def fetch_history(base, token, start, end, media_types=None, timeout=300):
-    """All the entries between two dates (flat list, newest first), paged 200 at a time."""
+    """All the entries between two dates (flat list, newest first), read day by day.
+
+    The day-grouped listing is served from Floppy's cache; `flat=1` would rebuild the whole range at every page, which for a
+    year of music takes longer than Floppy's own web server waits for an answer.
+    """
     out, offset = [], 0
     while True:
-        q = {"flat": "1", "limit": "200", "offset": str(offset), "start_date": start.isoformat(), "end_date": end.isoformat()}
+        q = {"limit": "14", "max_entries_per_day": "200", "offset": str(offset), "start_date": start.isoformat(), "end_date": end.isoformat()}
         if media_types:
             q["media_type"] = ",".join(media_types)
         req = urllib.request.Request(f"{base}/api/v1/history/?{urllib.parse.urlencode(q)}", headers={"Authorization": f"Token {token}", "Accept": "application/json", **EXTRA_HEADERS})
@@ -85,11 +89,14 @@ def fetch_history(base, token, start, end, media_types=None, timeout=300):
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 page = json.load(r)
         except urllib.error.HTTPError as e:
-            sys.exit(f"Floppy answered {e.code} for the history ({e.reason}); is the token right?")
-        rows = page.get("results", [])
-        out.extend(rows)
-        offset += len(rows)
-        if not rows or not page.get("pagination", {}).get("next"):
+            sys.exit(f"Floppy answered {e.code} for the history ({e.reason})" + ("; is the token right?" if e.code in (401, 403) else ""))
+        days = page.get("results", [])
+        for day in days:
+            if day.get("entries_truncated"):
+                print(f"warning: {day.get('date')} has more entries than Floppy returns for one day", file=sys.stderr)
+            out.extend(day.get("entries", []))
+        offset += len(days)
+        if not days or not page.get("pagination", {}).get("next"):
             return out
 
 
