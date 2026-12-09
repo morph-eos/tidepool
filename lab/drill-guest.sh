@@ -34,7 +34,7 @@ wait)
     curl -sf $IM/api/server/ping >/dev/null 2>&1 && curl -skf https://cloud.lab.test/status.php | grep -q '"installed":true' && curl -sf http://127.0.0.1:8222/alive >/dev/null && break; sleep 5
   done
   say "services: immich $(curl -sf $IM/api/server/ping | tr -d '\n'), nextcloud $(curl -skf https://cloud.lab.test/status.php | jq -c '{installed,version}'), vaultwarden $(curl -sf http://127.0.0.1:8222/alive | head -c 30)"
-  say "failed units: $(systemctl --failed --no-legend | wc -l)"
+  say "failed units: $(systemctl --failed --no-legend | wc -l) $(systemctl --failed --no-legend --plain | awk "{printf \"%s \", \$1}")"
   ;;
 seed1)
   for db in immich vaultwarden nextcloud; do pg -d $db -c 'drop table if exists drill_marker' >/dev/null; done
@@ -73,13 +73,15 @@ damage)
   say "archived WAL after the damage: $(runuser -u postgres -- pgbackrest --stanza=default info --output=json | jq -c '.[0].archive[0].max')"
   ;;
 stop-services)
+  # the rebuilt machine is still running the first migrations of Floppy: stopping it then means a SIGKILL after the 150 s of its stop timeout, a failed unit that is not the restore's doing
+  for i in $(seq 1 120); do curl -sf -o /dev/null http://127.0.0.1:8100/ && break; sleep 5; done
   systemctl stop borgbackup-job-everything.timer borgbackup-job-offsite.timer pgbackrest-default-weekly.timer pgbackrest-default-daily.timer 2>/dev/null
-  systemctl stop nginx phpfpm-nextcloud nextcloud-cron.timer nextcloud-update-db vaultwarden podman-immich-server podman-immich-redis syncthing prometheus alertmanager 2>/dev/null
+  systemctl stop nginx phpfpm-nextcloud nextcloud-cron.timer nextcloud-cron nextcloud-update-db vaultwarden podman-immich-server podman-immich-redis syncthing prometheus alertmanager 2>/dev/null
   say "services stopped"
   ;;
 restore-files)
   ARCHIVE=$(first_archive_after_good)
-  find /srv/data -mindepth 1 -delete; rm -rf /var/lib/vaultwarden
+  find /srv/data -mindepth 1 -maxdepth 1 ! -name prometheus -exec rm -rf {} +; rm -rf /var/lib/vaultwarden   # not the metrics store: Borg skips it and /var/lib/prometheus2 is a bind mount of it, which a deleted and re-made directory would leave stale (status 226/NAMESPACE)
   s=$(date +%s); (cd / && BORG_REPO=/mnt/backup16/borg-everything borg extract --list ::"$ARCHIVE" --exclude etc 2>&1 | tail -n 0)
   say "files restored from $ARCHIVE in $(( $(date +%s) - s )) s: $(find /srv/data -type f | wc -l) files under /srv/data"
   ;;
@@ -115,7 +117,7 @@ verify)
   [ "$(incus exec drill-ct -- cat /root/marker </dev/null 2>&1)" = "incus-marker" ] && ok "Incus: the instance on the surviving 2 TB pool is back and its file is intact" || no "Incus instance"
   for r in /mnt/backup16/borg-everything /mnt/big2tb/borg-offsite; do BORG_REPO=$r borg check --verify-data >/dev/null 2>&1 && ok "borg check --verify-data: $r" || no "borg check: $r"; done
   runuser -u postgres -- pgbackrest --stanza=default check >/dev/null 2>&1 && ok "pgBackRest check: archiving works after the restore" || no "pgBackRest check"
-  say "failed units: $(systemctl --failed --no-legend | wc -l)"
+  say "failed units: $(systemctl --failed --no-legend | wc -l) $(systemctl --failed --no-legend --plain | awk "{printf \"%s \", \$1}")"
   [ $fail = 0 ] && echo "DRILL RESULT: PASS" || echo "DRILL RESULT: FAIL"
   ;;
 esac

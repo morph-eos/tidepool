@@ -39,6 +39,8 @@ let cfg = config.tidepool; in
   # Podman, not Docker (ADR 0013): no daemon, one nftables table; containers are declared as units (virtualisation.oci-containers), there is no Compose file
   virtualisation.podman = { enable = true; defaultNetwork.settings.dns_enabled = true; };
   virtualisation.oci-containers.backend = "podman";
+  # Podman 6 hands the container's own exit code to the unit: a server that ends on SIGTERM with 143 (Immich does) made every ordered stop a "failure" (a stuck unit and an alert at each deploy). 143 is a clean stop; anything else, a SIGKILL (137, the out-of-memory killer too) included, still fails
+  systemd.services = lib.mapAttrs' (name: _: lib.nameValuePair "podman-${name}" { serviceConfig.SuccessExitStatus = "143"; }) config.virtualisation.oci-containers.containers;
   networking.firewall.interfaces."podman*" = { allowedUDPPorts = [ 53 ]; allowedTCPPorts = [ 53 ]; };   # the engine's DNS answers on each bridge's address
 
   networking.nftables.enable = true;
