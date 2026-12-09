@@ -16,10 +16,24 @@ in
     maxUploadSize = "50G";
     configureRedis = true;
     database.createLocally = true;   # the module creates the role and database and orders itself after them
-    config = { dbtype = "pgsql"; adminpassFile = config.sops.secrets.nextcloud-admin-pass.path; };
+    config.dbtype = "pgsql";
     extraApps = { inherit (pkgs.nextcloud35Packages.apps) oidc; };   # Nextcloud as the single sign-on provider: the app is declared, the clients are created by `occ oidc:create` (exceptions.md, planned entry)
     extraAppsEnable = true;
     settings.maintenance_window_start = 22;   # the heavy background jobs run in 4 hours from 22:00 UTC (23:00 to 03:00 in winter), before the nightly backups and the reboot window, not while the family uses the cloud
+  };
+
+  # The module installs without an admin account since 26.11. On a NEW installation only (no account at all) this makes `root` with the password of the secret; a machine that has accounts is left alone.
+  systemd.services.nextcloud-first-admin = {
+    description = "Nextcloud's first admin account, on a new installation";
+    wantedBy = [ "multi-user.target" ]; after = [ "nextcloud-setup.service" ]; requires = [ "nextcloud-setup.service" ];
+    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; User = "nextcloud"; };
+    path = [ config.services.nextcloud.occ pkgs.jq ];
+    script = ''
+      set -euo pipefail
+      if [ "$(nextcloud-occ user:list --output=json --limit=1 | jq length)" = 0 ]; then
+        OC_PASS="$(cat ${config.sops.secrets.nextcloud-admin-pass.path})" nextcloud-occ user:add --password-from-env --group=admin root
+      fi
+    '';
   };
 
   services.vaultwarden = {

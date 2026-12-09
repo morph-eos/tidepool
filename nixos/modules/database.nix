@@ -36,7 +36,7 @@ let cfg = config.tidepool; repo = "/mnt/backup16/pgbackrest"; floppy = cfg.servi
   };
 
   # exceptions.md, entry 1
-  users.users.pgbackrest.homeMode = "770";
+  users.users.pgbackrest.homeMode = lib.mkForce "770";   # the module says 710
   systemd.services = lib.genAttrs [ "pgbackrest-default-weekly" "pgbackrest-default-daily" ] (_: {
     serviceConfig = { User = lib.mkForce "postgres"; Group = lib.mkForce "postgres"; };
     unitConfig.RequiresMountsFor = [ "/mnt/backup16" ];
