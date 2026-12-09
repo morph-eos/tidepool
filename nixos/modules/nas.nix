@@ -38,7 +38,9 @@ let cfg = config.tidepool.nas; lan = config.tidepool.lanInterface; in
       };
     };
     services.avahi = {
-      enable = true; nssmdns4 = true; allowInterfaces = [ lan ]; publish = { enable = true; userServices = true; };
+      enable = true; nssmdns4 = true;
+      settings.server.allow-interfaces = [ lan ];
+      settings.publish = { disable-publishing = false; disable-user-service-publishing = false; publish-addresses = true; };
       openFirewall = false;   # the module's default opens UDP 5353 on EVERY interface (seen in the lab's rule list); here only the LAN interface, below
       # what makes the share appear in a Mac's Finder (Samba does not announce itself)
       extraServiceFiles.smb = ''<?xml version="1.0" standalone='no'?><!DOCTYPE service-group SYSTEM "avahi-service.dtd"><service-group><name replace-wildcards="yes">%h</name><service><type>_smb._tcp</type><port>445</port></service></service-group>'';

@@ -12,7 +12,7 @@ setv() { sed -i "/^$1=/d" $STATE; echo "$1=\"$2\"" >> $STATE; eval "$1=\"\$2\"";
 . $STATE
 IM=http://127.0.0.1:2283
 NCPASS=$(cat /run/secrets/nextcloud-admin-pass)
-DAVPASS=lab-only-dav-password
+DAVPASS=lab
 export BORG_PASSCOMMAND="cat /run/secrets/borg-passphrase"
 pg() { runuser -u postgres -- psql -tA "$@"; }
 immich_token() { curl -sf -H 'Content-Type: application/json' -X POST $IM/api/auth/login -d '{"email":"lab@example.com","password":"lab-only-password"}' | jq -r .accessToken; }

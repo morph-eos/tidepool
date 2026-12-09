@@ -19,6 +19,7 @@ in
 {
   services.nginx = {
     enable = true;
+    additionalModules = [ pkgs.nginxModules.dav ];   # PROPFIND and OPTIONS for the WebDAV share: no longer built in since 26.11
     recommendedTlsSettings = true;
     recommendedProxySettings = true;
     recommendedGzipSettings = true;
@@ -45,7 +46,7 @@ in
           root = "/srv/data/webdav";
           extraConfig = ''
             dav_methods PUT DELETE MKCOL COPY MOVE;
-            dav_ext_methods PROPFIND OPTIONS;
+            dav_ext_methods PROPFIND OPTIONS;   # nginxModules.dav, added below
             create_full_put_path on;
             dav_access user:rw group:rw;
             client_body_temp_path /srv/data/webdav/.tmp;

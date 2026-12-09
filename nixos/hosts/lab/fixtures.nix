@@ -63,12 +63,13 @@ in
   # Pebble when Jellyfin starts (the lab only). The CA's roots change at every start of Pebble and a certificate outlives them, so the test makes the certificate for Nextcloud's name afresh first (lab/brand-test.sh)
   virtualisation.oci-containers.containers.jellyfin = lib.mkIf config.tidepool.services.jellyfin.enable { environment.SSL_CERT_FILE = "/config/lab-ca.pem"; };
   security.pki.certificateFiles = [ "${pebbleTls}/minica.pem" ];
-  security.acme.defaults = { server = "https://localhost:14000/dir"; email = "lab@example.test"; };
+  # HTTP-01 goes through nginx, which a switch stops for a moment: an order that meets it closed is tried again in seconds, not after the default quarter of an hour (the real host uses the DNS challenge)
+  security.acme.defaults = { server = "https://localhost:14000/dir"; email = "lab@example.test"; renewIntervalFailed = "10s"; };
   systemd.services = {
     pebble-challtestsrv = {
       description = "Pebble challenge test server (a DNS that answers 127.0.0.1)";
       wantedBy = [ "multi-user.target" ];
-      serviceConfig.ExecStart = "${pkgs.pebble}/bin/pebble-challtestsrv -defaultIPv4 127.0.0.1 -dns01 127.0.0.1:8053 -http01 '' -https01 '' -tlsalpn01 '' -management 127.0.0.1:8055";
+      serviceConfig.ExecStart = "${pkgs.pebble}/bin/pebble-challtestsrv -defaultIPv4 127.0.0.1 -dnsserver 127.0.0.1:8053 -http01 '' -https01 '' -tlsalpn01 '' -management 127.0.0.1:8055";
     };
     pebble = {
       description = "Pebble, a test ACME CA";

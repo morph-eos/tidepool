@@ -8,7 +8,7 @@ let cfg = config.tidepool.encryption; in
 {
   config = lib.mkIf cfg.enable (lib.mkMerge [
     {
-      boot.initrd.systemd.enable = true;            # the TPM unlock is systemd's (systemd-cryptsetup in the initrd)
+      # the TPM unlock is systemd's (systemd-cryptsetup in the initrd, the only initrd there is since 26.11)
       boot.initrd.systemd.emergencyAccess = false;   # no root shell when the initrd fails: it would be a way in with the disk already open
       security.tpm2.enable = true;
       environment.systemPackages = [ pkgs.tpm2-tools pkgs.sbctl ];   # sbctl is needed BEFORE secureBoot is switched on: it creates the keys that the first lanzaboote switch signs with
