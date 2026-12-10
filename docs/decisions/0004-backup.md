@@ -25,7 +25,7 @@ The previous setup has two independent Borg repositories: an offsite one (encryp
 | 1 | Databases: Immich and Nextcloud (PostgreSQL) | minutes, through point-in-time recovery | WAL archiving plus periodic base backups with restore to a chosen moment, or crash-consistent snapshots every few minutes |
 | 1 | Vaultwarden (SQLite at first) | minutes | moved to PostgreSQL, so pgBackRest covers it and Borg never reads an open SQLite file |
 | 2 | Family files: photos, documents, Nextcloud data, configuration | a few hours | Borg every one to two hours (incremental, encrypted, deduplicated) |
-| 3 | Media library | a day or more is fine | a plain copy on the large disk; it does not go offsite |
+| 3 | Media library | a day or more is fine | a plain copy on the large disk; it does not go offsite, except a part that cannot be recreated (a music library with hand-made tags), which I add to the offsite set with `tidepool.backup.offsitePaths` |
 
 ## Options to consider
 
