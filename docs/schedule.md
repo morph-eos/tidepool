@@ -58,4 +58,4 @@ One table for every automatic job and alert of the integrated host (`nixos/`), r
 | Renovate: pull requests for container digests (and `flake.lock` if chosen) | weekly | my weekly look at the pull requests and at the exposed services' advisories |
 | Deploys | monthly, or when a serious advisory lands | by me, after the checks, with a ZFS snapshot of the two datasets first |
 | The full restore drill | before each release move, after changes to storage, backup, database or Incus modules, and once a quarter | on my workstation |
-| Move to NixOS 26.11 | within weeks of its release (due 2026-11-30), before 26.05 ends on 2026-12-31 | |
+| Move to the next NixOS release | within weeks of its release, before the running one ends (26.11 ends on 2027-06-30) | the same pipeline: the lab gate and the restore drill on a branch, the pin pull request, the backups first, then the reboot and the collation step of [ADR 0018](decisions/0018-deploys-by-the-server.md) |
