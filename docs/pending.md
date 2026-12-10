@@ -60,7 +60,6 @@ Things not done yet, so they are not lost. Each waits for something I have to do
 | Update times on the real link and disk (the lab's was 5 MiB/s) | real hardware |
 | Weeks of `nix-gc`, snapshot pruning (if `services.sanoid`) and Podman image pruning | time |
 | A reboot that changes the kernel and ZFS together | real hardware |
-| **26.11 itself**, rehearsed with the restore drill when it is released (the evaluation against unstable passed) | the release (due 2026-11-30) |
 
 ## The NAS, push and the version watch ([ADR 0016](decisions/0016-updates-deploys-and-checks.md), [ADR 0017](decisions/0017-version-watch-push-and-nas.md))
 
