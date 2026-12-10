@@ -44,6 +44,7 @@ in
     serviceConfig = {
       Type = "oneshot"; User = "postgres"; Group = "postgres";
       StateDirectory = "restore-test"; PrivateTmp = true; ProtectSystem = "strict"; ProtectHome = true; NoNewPrivileges = true;
+      ReadWritePaths = [ "-/run/pgbackrest" ];   # NixOS 26.11 keeps pgBackRest's locks there (26.05: in /tmp): without it the restore fails with "Read-only file system"
       IPAddressDeny = "any";   # the scratch server listens on a socket only; nothing here needs the network
     };
     script = ''
