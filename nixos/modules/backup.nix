@@ -34,7 +34,7 @@ in
     };
     offsite = common // {
       # Vaultwarden's files (the attachments, the signing key, the settings) and the dumps of the databases listed in tidepool.backup.databaseDumps: the databases themselves are in pgBackRest, on the same machine as the data
-      paths = [ "/srv/data/immich" "/srv/data/nextcloud" "/srv/data/webdav" "/var/lib/vaultwarden" ] ++ lib.optional (dumps != [ ]) dumpDir;
+      paths = [ "/srv/data/immich" "/srv/data/nextcloud" "/srv/data/webdav" "/var/lib/vaultwarden" ] ++ lib.optional (dumps != [ ]) dumpDir ++ config.tidepool.backup.offsitePaths;
       exclude = [ "/srv/data/immich/model-cache" "/var/lib/vaultwarden/icon_cache" "/var/lib/vaultwarden/tmp" ];
       repo = "/mnt/big2tb/borg-offsite";
     };
@@ -42,7 +42,7 @@ in
   systemd.services = lib.mkMerge [
     {
       borgbackup-job-everything.unitConfig.RequiresMountsFor = [ "/mnt/backup16" ];
-      borgbackup-job-offsite.unitConfig.RequiresMountsFor = [ "/mnt/big2tb" ];
+      borgbackup-job-offsite.unitConfig.RequiresMountsFor = [ "/mnt/big2tb" ] ++ config.tidepool.backup.offsitePaths;
     }
     (lib.mkIf (dumps != [ ]) {
       # a dump before each job (and so before the backups that come ahead of a deploy): `wants`, not `requires`, so that a failed dump is reported (BackupJobFailed) without stopping the files' backup
