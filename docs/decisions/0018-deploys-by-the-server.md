@@ -199,6 +199,8 @@ Measured in the lab host (`lab/experiments/renovate-u19.sh`; the token is a dumm
 
 Not tried: the pull requests themselves (they need the public repository and the machine user), and whether Renovate's `lockFileMaintenance` branch is produced (the local platform does not make it, with or without Nix at hand). The first real `flake.lock` pull request will show it.
 
+**What I run:** I did not want a second GitHub account for a machine user, so I run neither of these. Dependabot (`.github/dependabot.yml`) opens the weekly pull requests for `flake.lock` (the Nix ecosystem, which it supports for public repositories) and for the Actions pinned by commit. It needs no account, no token and nothing on the server. What it does not read are the container pins in the Nix modules: those I update by hand, and the version watch (ADR 0017) tells me when one has a new release. `modules/renovate.nix` stays in the repository, off by default, for anyone who wants the container pins updated too and accepts a token on the server; the measurements above hold for it.
+
 ## 11. What this does not do
 
 - It trusts the public repository's `main`: whoever can merge there puts code on the server. The ruleset of section 7 is what stands in front of it.
