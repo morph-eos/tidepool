@@ -1,0 +1,13 @@
+# Dependency updates by GitHub's own Dependabot: no second account, no token, nothing running on the server (docs/decisions/0018-deploys-by-the-server.md, section 10).
+# `flake.lock` (the Nix ecosystem) and the Actions that the `check` workflow pins by commit. The container pins in the Nix modules are not covered: Dependabot does not read them,
+# and the version watch (ADR 0017) tells me when one has a new release.
+version: 2
+updates:
+  - package-ecosystem: "nix"
+    directory: "/nixos"
+    schedule: { interval: "weekly", day: "monday", time: "04:30", timezone: "Europe/Rome" }
+    open-pull-requests-limit: 5
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule: { interval: "weekly", day: "monday", time: "04:30", timezone: "Europe/Rome" }
+    open-pull-requests-limit: 5

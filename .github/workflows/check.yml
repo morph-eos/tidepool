@@ -2,7 +2,7 @@
 # (a brand file of another repository overrides the default, the palette keeps its contrasts, Jellyfin's theme is the default, the sign-on client is one Nextcloud accepts); the documents hold together
 # (links, scripts, indexes); the private repository's template works (its tools make the secrets, say what is left, add a VPN device); no secret is in the tree. About six minutes.
 # What needs a running machine (the restore drill, the names, the pages in a browser, the sign-on) is NOT here: it is lab/gate.sh, run by hand before a push to main (lab/README.md).
-# The repository is public, so hosted runners cost nothing. Actions are pinned by commit (a tag can be moved); Renovate keeps them current.
+# The repository is public, so hosted runners cost nothing. Actions are pinned by commit (a tag can be moved); Dependabot keeps them current.
 name: check
 on:
   pull_request:

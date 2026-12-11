@@ -6,7 +6,7 @@ Things not done yet, so they are not lost. Each waits for something I have to do
 
 | Item | Why it waits | Blocks |
 |---|---|---|
-| **The private repository on GitHub**: its read-only deploy key, the VPN devices (`tools/add-peer.sh`), and the Renovate token (below) | accounts and devices | the deploy chain |
+| **The private repository on GitHub**: its read-only deploy key, the VPN devices (`tools/add-peer.sh`), and the first Dependabot pull requests (below) | accounts and devices | the deploy chain |
 | **Bind the CAA record to the ACME account** (`accounturi`) after the first issuance; the account's address is in the certificate client's state | the DNS panel | hardening of the DNS challenge ([ADR 0008](decisions/0008-edge.md)) |
 | **Phase 5: the Healthchecks.io account and two checks** (free plan): one pinged by webhook every 2 minutes (period 10 min, grace 10 min), one pinged by email through the relay every 6 hours (period 12 h, grace 6 h; check that the free plan accepts email pings); the ping URL and the check's address are sops secrets (`heartbeat-url`, `alertmanager-env`) ([ADR 0012](decisions/0012-observability.md)) | an account | closing phase 5 |
 | **Set the SSD's share for VM disks** (a quota on the `zp` pool); the mid-size disk stays ext4 and carries the `smr` directory pool ([ADR 0013](decisions/0013-vms-and-containers.md)) | the real layout | the real layout |
@@ -56,7 +56,7 @@ Things not done yet, so they are not lost. Each waits for something I have to do
 
 | Item | Why it waits |
 |---|---|
-| Renovate's lock refresh and its pull requests, run end to end on the server (the `flake-check` job already runs on GitHub) | needs the machine user's token |
+| Dependabot's first pull requests for `flake.lock` and the Actions, merged through the `flake-check` job (`.github/dependabot.yml`) | the next Monday run |
 | Update times on the real link and disk (the lab's was 5 MiB/s) | real hardware |
 | Weeks of `nix-gc`, snapshot pruning (if `services.sanoid`) and Podman image pruning | time |
 | A reboot that changes the kernel and ZFS together | real hardware |
@@ -82,6 +82,5 @@ Built into the flake and measured in the lab: the NAS, push through ntfy on the 
 | **A way not to receive the yearly recap** (a per-person opt-out in Floppy or Nextcloud: today it goes to everyone who has an account and an address) ([ADR 0023](decisions/0023-floppy.md)) | a decision on where the choice is kept |
 | **A Jellyfin plugin update** (the catalog's auto-update of SSO Authentication) with the declared settings in place: not tried ([ADR 0011](decisions/0011-services.md)) | an update of the plugin to try it on |
 | **WiFi on a real card** ([ADR 0019](decisions/0019-the-real-machine-network-and-hardware.md)): the reconnection after a router restart, the NAS from real clients over the air, and Time Machine when it is switched on | real hardware |
-| **A machine user for Renovate:** a second free GitHub account, the Write role on the public repository (not Admin), a fine-grained token (contents and pull requests, that repository only) in the private sops file as `renovate-token`; note its expiry date. Renovate's first run follows: `renovate.json` has not run yet (the `check` workflow already runs on GitHub) | an account |
 | **Backup times with real data**: a deploy waits for Borg of everything, Borg offsite and a pgBackRest differential; a deploy during the Sunday checks waits for them | real hardware |
 | **A reboot that a new kernel needs** is signalled by the `RebootPending` alert, which fires after a day. A change of the ZFS module or the initrd with the same kernel version is not signalled by it, but the automatic reboot window covers it (NixOS compares the kernel, the initrd and the kernel modules); if the automatic reboot is switched off, watch for it by hand | nothing to build |
