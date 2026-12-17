@@ -4,6 +4,7 @@
 { config, lib, pkgs, ... }:
 let
   cfg = config.tidepool;
+  images = import ../images { inherit lib; };   # the container pins (../images/Dockerfile)
   d = cfg.domain;
   fl = cfg.services.floppy;
   # Floppy's web and worker processes run as this user inside the container (the image calls it `abc` and numbers it from PUID/PGID). The same number on the machine is the user `tracker` (by purpose; NixOS already has a group `floppy`, the old disk drives'),
@@ -35,7 +36,7 @@ in
         extraOptions = [ "--network=host" ];
       };
       floppy = {
-        image = "ghcr.io/dannyvfilms/floppy:26.10.29@sha256:5e88307d4af68ee397f0233670b4f35f50d6ce5d12c34fde6b9ecab74ac4836e";
+        image = images.floppy;
         environment = {
           FLOPPY_PORT = toString port;
           PUID = toString uid; PGID = toString uid;

@@ -6,6 +6,10 @@ let
   systemctl = "${config.systemd.package}/bin/systemctl";
   readlink = "${pkgs.coreutils}/bin/readlink";
   sleep = "${pkgs.coreutils}/bin/sleep";
+  cat = "${pkgs.coreutils}/bin/cat";
+  mkdir = "${pkgs.coreutils}/bin/mkdir";
+  find = "${pkgs.findutils}/bin/find";
+  stamp = "/var/lib/tidepool-deploy/backed-up";   # the generation the last backups were made for
   # the pre-switch script runs with an almost empty PATH: every command is called by its full path (a first version used a bare `readlink`, the check silently found nothing to do, and the
   # change was activated WITHOUT its backups); and it is fail-closed: any unexpected error stops the switch (set -e) instead of skipping the backups
   # a unit that is not a oneshot (the Borg jobs) returns from `start` at once: wait for it to leave the active state, then read its result
@@ -54,10 +58,18 @@ in
       incoming="''${1-}"; action="''${2-}"
       if [ "$action" = switch ] || [ "$action" = boot ]; then
         running="$(${readlink} -f /run/current-system)"
-        if [ "$running" != "$(${readlink} -f "$incoming")" ] && ${systemctl} cat borgbackup-job-everything.service >/dev/null 2>&1; then
-          ${run "borgbackup-job-everything.service"}
-          ${run "borgbackup-job-offsite.service"}
-          ${run "pgbackrest-default-daily.service"}
+        wanted="$(${readlink} -f "$incoming")"
+        if [ "$running" != "$wanted" ] && ${systemctl} cat borgbackup-job-everything.service >/dev/null 2>&1; then
+          # a new kernel is only prepared (`boot`) until the reboot window, and the server looks again every few minutes: the same generation is not backed up again for six hours
+          if [ "$action" = boot ] && [ -n "$(${find} ${stamp} -mmin -360 2>/dev/null)" ] && [ "$(${cat} ${stamp})" = "$wanted" ]; then
+            echo "pre-switch backup: already made for this generation"
+          else
+            ${run "borgbackup-job-everything.service"}
+            ${run "borgbackup-job-offsite.service"}
+            ${run "pgbackrest-default-daily.service"}
+            ${mkdir} -p ${builtins.dirOf stamp}
+            echo "$wanted" > ${stamp}
+          fi
         fi
       fi
     '';

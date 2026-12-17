@@ -69,3 +69,20 @@ groups:
     for: 1d
     labels: { severity: warning }
     annotations: { summary: "the version watch cannot read {{ $labels.instance }}" }
+# A security advisory that was not there a day ago: a mail at once. Both rules wait for a day of successful scrapes, so a new installation does not mail the whole history.
+- name: security
+  interval: 5m
+  rules:
+  - alert: SecurityAdvisory
+    expr: |
+      (max by (app, id, url, severity) (last_over_time(tidepool_advisory_info{severity=~"high|critical"}[3h]))
+        unless on (app, id) last_over_time(tidepool_advisory_info{severity=~"high|critical"}[3h] offset 1d))
+      and on (app) (max by (app) (max_over_time(up{job="advisories"}[3h] offset 1d)) == 1)
+    labels: { severity: security }
+    annotations: { summary: "{{ $labels.app }}: new {{ $labels.severity }} advisory {{ $labels.id }} {{ $labels.url }}" }
+  - alert: ExploitedVulnerability
+    expr: |
+      (max by (id, vendor, product) (last_over_time(tidepool_kev_info[7h])) unless on (id) last_over_time(tidepool_kev_info[7h] offset 1d))
+      and on () (max(max_over_time(up{job="kev"}[7h] offset 1d)) == 1)
+    labels: { severity: security }
+    annotations: { summary: "{{ $labels.vendor }} {{ $labels.product }}: {{ $labels.id }} is being exploited (CISA KEV): check the version that runs" }

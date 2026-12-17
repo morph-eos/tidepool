@@ -31,6 +31,16 @@ let
   };
   eolApps = filterAttrs (_: a: a ? eol) apps;
   ghApps = filterAttrs (_: a: a ? github) apps;
+  # the security advisories the projects publish themselves on GitHub (nginx, the kernel and OpenSSH publish none there: the list of exploited vulnerabilities covers them)
+  advisoryRepos = {
+    nextcloud = "nextcloud/security-advisories";
+    php = "php/php-src";
+    immich = "immich-app/immich";
+    vaultwarden = "dani-garcia/vaultwarden";
+    syncthing = "syncthing/syncthing";
+  } // lib.optionalAttrs config.tidepool.services.jellyfin.enable { jellyfin = "jellyfin/jellyfin"; };
+  # who makes what runs here, as CISA writes it in its list of vulnerabilities exploited in the wild
+  kevVendors = "PHP Group|PHP|Nginx|NGINX|F5|Linux|OpenBSD|OpenSSL|Nextcloud|Immich|Jellyfin|Vaultwarden|PostgreSQL|Grafana|Grafana Labs|Syncthing";
   repoApps = filterAttrs (_: a: a ? repology) apps;   # the apps whose version also comes from nixpkgs: Repology says what the stable branch has
   branch = "nix_stable_${builtins.replaceStrings [ "." ] [ "_" ] config.system.nixos.release}";
   line = a: a.cycle a.version;
@@ -43,6 +53,16 @@ let
       path = "{.result.releases[*]}";
       labels = { cycle = "{.name}"; version = "{.latest.name}"; eol = "{.isEol}"; };
       values = { latest = "1"; number = "{.name}"; };
+    } ];
+    advisories.metrics = [ {
+      name = "tidepool_advisory"; type = "object"; help = "published security advisories (GitHub)";
+      path = "{[*]}"; labels = { id = "{.ghsa_id}"; severity = "{.severity}"; url = "{.html_url}"; };
+      values = { info = "1"; };
+    } ];
+    kev.metrics = [ {
+      name = "tidepool_kev"; type = "object"; help = "vulnerabilities exploited in the wild (CISA KEV)";
+      path = "{.vulnerabilities[*]}"; labels = { id = "{.cveID}"; vendor = "{.vendorProject}"; product = "{.product}"; };
+      values = { info = "1"; };
     } ];
     github.metrics = [ {
       name = "tidepool_upstream_latest"; type = "object"; help = "latest release (GitHub)";
@@ -72,6 +92,9 @@ in
     scrapeConfigs = [
       (scrape "upstream-eol" "eol" (lib.mapAttrs (_: a: "https://endoflife.date/api/v1/products/${a.eol}") eolApps))
       (scrape "upstream-github" "github" (lib.mapAttrs (_: a: "https://api.github.com/repos/${a.github}/releases/latest") ghApps))
+      (scrape "advisories" "advisories" (lib.mapAttrs (_: repo: "https://api.github.com/repos/${repo}/security-advisories?per_page=30&sort=published") advisoryRepos))
+      (scrape "kev" "kev" { kev = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"; }
+        // { scrape_interval = "6h"; metric_relabel_configs = [ { source_labels = [ "vendor" ]; regex = kevVendors; action = "keep"; } ]; })
       (scrape "upstream-nixpkgs" "repology" (lib.mapAttrs (_: a: "https://repology.org/api/v1/project/${a.repology}") repoApps))
     ];
   };
