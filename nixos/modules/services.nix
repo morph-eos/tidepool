@@ -3,6 +3,7 @@
 { config, lib, pkgs, ... }:
 let
   cfg = config.tidepool;
+  images = import ../images { inherit lib; };   # the container pins (../images/Dockerfile)
   d = cfg.domain;
   dbEnv = { DB_HOSTNAME = "/run/postgresql"; DB_USERNAME = "immich"; DB_PASSWORD = "unused-peer-auth"; DB_DATABASE_NAME = "immich"; REDIS_HOSTNAME = "127.0.0.1"; };
 in
@@ -93,12 +94,12 @@ in
 
   virtualisation.oci-containers.containers = {
     immich-redis = {
-      image = "docker.io/valkey/valkey:8-bookworm@sha256:70739f85ad2ee01a726a965584a0f94895f01b0c60b3cc8b0aeef11eaa6888cf";
+      image = images.valkey;
       cmd = [ "valkey-server" "--bind" "127.0.0.1" "-::1" ];   # the containers share the host's network: without this it listens on every interface (the firewall blocks it, this is the second lock)
       extraOptions = [ "--network=host" ];
     };
     immich-server = {
-      image = "ghcr.io/immich-app/immich-server:v3.3.6@sha256:e1981983b1c13f6024b57d72e7ecae3342eed1581201ab09fb248932d86c593a";
+      image = images.immich-server;
       environment = dbEnv // { IMMICH_MACHINE_LEARNING_URL = "http://127.0.0.1:3003"; IMMICH_HOST = "127.0.0.1"; IMMICH_CONFIG_FILE = "/etc/immich/config.json"; };
       volumes = [ "/srv/data/immich/upload:/data" "/run/postgresql:/run/postgresql" "${config.sops.templates."immich-config.json".path}:/etc/immich/config.json:ro" ] ++ lib.mapAttrsToList (inside: outside: "${outside}:${inside}:ro") cfg.services.immich.externalLibraries;
       dependsOn = [ "immich-redis" ];
@@ -106,14 +107,14 @@ in
     };
   } // lib.optionalAttrs cfg.services.immichMachineLearning.enable {
     immich-machine-learning = {
-      image = "ghcr.io/immich-app/immich-machine-learning:v3.3.6@sha256:14367bfb374b8576ddf49abd67c5ca0190a4c7fcf6303cdad65d7f7bf1a50bc2";
+      image = images.immich-machine-learning;
       environment.MACHINE_LEARNING_HOST = "127.0.0.1";
       volumes = [ "/srv/data/immich/model-cache:/cache" ];
       extraOptions = [ "--network=host" ] ++ lib.optional (!cfg.lab) "--device=/dev/dri";
     };
   } // lib.optionalAttrs cfg.services.jellyfin.enable {
     jellyfin = {
-      image = "docker.io/jellyfin/jellyfin:12.4@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771";
+      image = images.jellyfin;
       volumes = [ "/srv/data/jellyfin/config:/config" "/srv/data/jellyfin/cache:/cache" ] ++ lib.mapAttrsToList (inside: outside: "${outside}:${inside}:ro") cfg.services.jellyfin.mediaMounts;
       # the image's own health check is off: podman runs it once the second the container starts, before Jellyfin listens, and that run, a transient unit that exits 1, left the whole system "degraded" after every boot. The site is watched by its probe instead.
       extraOptions = [ "--network=host" "--no-healthcheck" ] ++ lib.optional (!cfg.lab) "--device=/dev/dri";

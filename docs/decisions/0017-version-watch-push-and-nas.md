@@ -71,7 +71,7 @@ The requirement: every weekend, check every application; if upstream has had a n
 
 ### Is it the newest stable, and will it be spam?
 
-The newest stable, yes, with two limits. Pre-releases are excluded at the source, and the check follows the line that runs: for Nextcloud, PostgreSQL, nginx, the kernel, ZFS, Podman and Samba it asks for the newest release of that line and, separately, whether a newer line exists. It does not follow LTS against feature releases (Incus runs the 7.0 LTS while GitHub's latest is the 7.5 feature line, so Incus is not watched), and it does not read security advisories.
+The newest stable, yes, with two limits. Pre-releases are excluded at the source, and the check follows the line that runs: for Nextcloud, PostgreSQL, nginx, the kernel, ZFS, Podman and Samba it asks for the newest release of that line and, separately, whether a newer line exists. It does not follow LTS against feature releases (Incus runs the 7.0 LTS while GitHub's latest is the 7.5 feature line, so Incus is not watched), and it does not read security advisories (that is the separate rule of [ADR 0025](0025-unattended-updates.md)).
 
 The first version would have been spam. With the lab data it would have mailed about seven lines every weekend, and none of the first four could be fixed by me, because nixpkgs itself was behind. So the mail has two tiers:
 

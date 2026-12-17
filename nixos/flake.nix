@@ -2,7 +2,7 @@
   description = "tidepool: a private, re-engineered home server (host layer, services, backups, edge, VMs, observability)";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11-small";   # the channel that gets the security fixes first: the updates are applied by themselves (ADR 0025)
     sops-nix = { url = "github:Mic92/sops-nix"; inputs.nixpkgs.follows = "nixpkgs"; };
     disko = { url = "github:nix-community/disko"; inputs.nixpkgs.follows = "nixpkgs"; };
     lanzaboote = { url = "github:nix-community/lanzaboote/v1.2.0"; inputs.nixpkgs.follows = "nixpkgs"; };   # signed boot images (Secure Boot with its own keys), ADR 0005

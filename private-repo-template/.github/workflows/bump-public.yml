@@ -1,9 +1,10 @@
 # Opens a pull request that moves the public repository's pinned revision (flake.lock) to its newest `main`. Merging that pull request IS the deploy: the server picks it up within its interval.
+# When every public commit since the deployed revision is a Dependabot update (already merged there, by hand or because it was safe), the pull request is merged at once; otherwise it waits.
 # There is no CI in this repository: the public one already ran on those commits. Untested on GitHub (ADR 0018). Needs: Settings > Actions > "Allow GitHub Actions to create and approve pull requests".
 name: bump-public
 on:
   schedule:
-    - cron: "17 5 * * *"
+    - cron: "17 */3 * * *"   # several times a day: GitHub starts scheduled runs late, sometimes by hours
   workflow_dispatch:
 permissions:
   contents: write
@@ -29,4 +30,6 @@ jobs:
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"; git add flake.lock; git commit -m "tidepool: ${old:0:8} -> ${new:0:8}"; git push -u origin "$branch"
           body=$(gh api "repos/${{ github.repository_owner }}/tidepool/compare/${old}...${new}" --jq '.commits[] | "- " + (.sha[0:8]) + " " + (.commit.message | split("\n")[0])' | head -n 40)
+          authors=$(gh api "repos/${{ github.repository_owner }}/tidepool/compare/${old}...${new}" --jq 'if .total_commits == (.commits | length) then [.commits[].author.login] | unique | join(",") else "too many" end')
           gh pr create --head "$branch" --title "Deploy tidepool ${new:0:8}" --body "Public commits since the deployed revision:"$'\n\n'"$body"$'\n\nMerging this pull request deploys it (the server looks every 10 minutes; backups run first).'
+          if [ "$authors" = "dependabot[bot]" ]; then gh pr merge "$branch" --squash --delete-branch; fi

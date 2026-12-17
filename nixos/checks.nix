@@ -132,9 +132,17 @@ in
   versions-rules = pkgs.runCommand "versions-rules" { nativeBuildInputs = [ pkgs.prometheus.cli ]; } ''
     cp ${./modules/versions}/rules.yml ${./modules/versions}/rules.test.yml .
     promtool check rules rules.yml
-    promtool test rules rules.test.yml
+    cp ${./modules/versions}/security.test.yml .
+    promtool test rules rules.test.yml security.test.yml
     touch $out
   '';
+
+  # what may be merged without me (ADR 0025): the script's own cases, and every container is pinned by digest
+  updates = assert lib.all (c: lib.hasInfix "@sha256:" c.image) (lib.attrValues withJellyfin.virtualisation.oci-containers.containers);
+    pkgs.runCommand "updates" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+      python3 -I ${root}/.github/safe-update.py --selftest
+      touch $out
+    '';
 
   brand = assert lib.assertMsg (failing == [ ]) "brand and single sign-on: these fail: ${lib.concatStringsSep "; " failing}";
     pkgs.runCommand "brand" { nativeBuildInputs = [ pkgs.jq pkgs.xmlstarlet pkgs.perl (pkgs.python3.withPackages (_: [ ])) ]; } ''

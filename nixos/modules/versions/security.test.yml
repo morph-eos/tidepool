@@ -1,0 +1,41 @@
+# promtool test for the `security` group of rules.yml. Three days of hourly samples. One advisory has been there from the start, one appears on day 2 (hour 30), one of medium severity
+# appears with it (no mail). The list of exploited vulnerabilities gains an entry at hour 30. On the first day nothing fires, whatever is listed: there is no "a day ago" yet.
+rule_files: [rules.yml]
+evaluation_interval: 5m
+tests:
+- interval: 1h
+  input_series:
+  - series: 'up{job="advisories",app="php"}'
+    values: '1x72'
+  - series: 'tidepool_advisory_info{app="php",id="GHSA-old",severity="high",url="u1"}'
+    values: '1x72'
+  - series: 'tidepool_advisory_info{app="php",id="GHSA-new",severity="critical",url="u2"}'
+    values: '_x29 1x43'
+  - series: 'tidepool_advisory_info{app="php",id="GHSA-minor",severity="medium",url="u3"}'
+    values: '_x29 1x43'
+  - series: 'up{job="kev",app="kev"}'
+    values: '1x72'
+  - series: 'tidepool_kev_info{app="kev",id="CVE-old",vendor="Linux",product="Kernel"}'
+    values: '1x72'
+  - series: 'tidepool_kev_info{app="kev",id="CVE-new",vendor="Nginx",product="nginx"}'
+    values: '_x29 1x43'
+  alert_rule_test:
+  - eval_time: 12h
+    alertname: SecurityAdvisory
+    exp_alerts: []
+  - eval_time: 12h
+    alertname: ExploitedVulnerability
+    exp_alerts: []
+  - eval_time: 34h
+    alertname: SecurityAdvisory
+    exp_alerts:
+    - exp_labels: { severity: security, app: php, id: GHSA-new, url: u2 }
+      exp_annotations: { summary: "php: new critical advisory GHSA-new u2" }
+  - eval_time: 34h
+    alertname: ExploitedVulnerability
+    exp_alerts:
+    - exp_labels: { severity: security, id: CVE-new, vendor: Nginx, product: nginx }
+      exp_annotations: { summary: "Nginx nginx: CVE-new is being exploited (CISA KEV): check the version that runs" }
+  - eval_time: 62h
+    alertname: SecurityAdvisory
+    exp_alerts: []

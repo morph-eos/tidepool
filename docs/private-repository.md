@@ -14,7 +14,7 @@ The public repository (this one) is the whole system **except the values that id
 | `vpn-peers.nix`, `tools/`, `docs/` | the VPN devices (`tools/add-peer.sh`), the scripts that make and check the secrets, and the notes for this machine (the cutover, the VPN clients). The template has the generic ones. |
 | `secrets.yaml` | every secret of the machine, **encrypted with sops to the machine's age key** (names in [`nixos/secrets/example.yaml`](../nixos/secrets/example.yaml)). Safe to commit: Nix never needs it in clear at evaluation, sops-nix decrypts it at activation into `/run/secrets`. |
 | `.sops.yaml` | which age keys can read `secrets.yaml` (the machine's, and yours for editing). |
-| `.github/workflows/bump-public.yml` | every day at 05:17 UTC, moves the pin to the newest `main` of this repository and **opens a pull request**. |
+| `.github/workflows/bump-public.yml` | every 3 hours, moves the pin to the newest `main` of this repository and **opens a pull request**; merges it itself when every new commit is Dependabot's. |
 | `modules/` (optional) | your own NixOS modules for anything this repository does not have; imported from `host.nix`. Nothing of the public repository is edited ([the template's README](../private-repo-template/README.md#adding-your-own-modules-anything-the-public-repository-does-not-have)). |
 
 Never in it: a copy of the public code, anything that is not a value or a secret.
@@ -22,7 +22,7 @@ Never in it: a copy of the public code, anything that is not a value or a secret
 ## How a change reaches the machine
 
 ```
- you / Renovate ──PR──▶ public main ──(CI flake-check, signed squash)──┐
+ you / Dependabot ─PR─▶ public main ──(CI flake-check, signed squash)──┐
                                                                        ▼
  private repo: bump-public.yml opens "Deploy tidepool <rev>" ──merge──▶ private main (flake.lock moved)
                                                                        ▼
@@ -32,7 +32,7 @@ Never in it: a copy of the public code, anything that is not a value or a secret
 ```
 
 1. A change is made in **this** repository by pull request. The ruleset requires the `flake-check` job and signed squash commits.
-2. The workflow of the private repository **proposes** the new pin. **Merging that pull request is the deploy**: it is the second merge, the one that says "this machine takes it now" ([ADR 0018 section 8](decisions/0018-deploys-by-the-server.md)). Read the commit list in its description first.
+2. The workflow of the private repository **proposes** the new pin. **Merging that pull request is the deploy**: it is the second merge, the one that says "this machine takes it now" ([ADR 0018 section 8](decisions/0018-deploys-by-the-server.md)). Read the commit list in its description first. Dependency updates take neither merge: the safe ones go through by themselves ([ADR 0025](decisions/0025-unattended-updates.md)).
 3. The server looks every 10 minutes (Monday to Saturday), **backs up first**, then switches. A change to your own values is a commit in the private repository, by pull request, in the same way.
 
 The server holds **one credential** for GitHub: the read-only deploy key of the private repository (secret `deploy-key`). It cannot write anywhere.

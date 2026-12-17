@@ -37,7 +37,9 @@ One table for every automatic job and alert of the integrated host (`nixos/`), r
 | Push (ntfy) | critical alerts go to mail **and** the phone, within about a minute | [0017](decisions/0017-version-watch-push-and-nas.md) |
 | **Deploys** ([ADR 0018](decisions/0018-deploys-by-the-server.md)) | the server looks **every 10 minutes, Monday to Saturday** (`system.autoUpgrade`; **never on Sunday**, so that the Sunday checks are not cut by a reboot); a tick with nothing new costs about 1 s of CPU; a change that differs from the running system is **built, preceded by Borg of everything, Borg offsite and a pgBackRest differential backup**, then activated; **any failure stops it** and fails the unit (`UnitFailed`, 5 minutes) | a merge to the public `main` or a push to the private `main`; no reboot by itself |
 | A new kernel | **the machine reboots by itself between 06:00 and 07:00, Monday to Saturday** (my choice; the module's default is off; no deploy tick on Sunday): a deploy with a new kernel is installed at once and **everything merged until then waits for the reboot** (about 20 s of downtime in the lab); `RebootPending` covers only the mode with the reboot off; a machine that does not come back is noticed by the heartbeat | the TPM case is untried and needs PCR 7 only, no PIN: [0018](decisions/0018-deploys-by-the-server.md) section 9, [0005](decisions/0005-storage-layout-and-filesystem.md) |
-| Dependabot (pull requests) | **on GitHub**, **Monday 04:30** (the pull requests are opened before 06:00): `flake.lock` and the Actions' commits; no token, nothing on the server | [0018](decisions/0018-deploys-by-the-server.md) |
+| Dependabot (pull requests) | **on GitHub**, **every day 04:30** for `flake.lock` and the container pins, **Monday** for the Actions' commits; no token, nothing on the server. What is safe is merged by itself | [0025](decisions/0025-unattended-updates.md) |
+| The private repository's pin | **every 3 hours** (GitHub may start it late); merged by itself when only Dependabot's commits are new | [0025](decisions/0025-unattended-updates.md) |
+| Security advisories | read every hour (the exploited list every 6 hours); a new serious one is a mail **at once** | [0025](decisions/0025-unattended-updates.md) |
 | The copy to Proton Drive | every night at **04:50** (`proton-offsite-sync`), after the offsite job; fails: `UnitFailed` (a lapsed login included); does not run for 3 days: `ProtonOffsiteStale`; runs more than 8 hours (a hang; the first upload warns once): `BackupJobRunningLong` | [0007](decisions/0007-offsite-copy.md) |
 | Heartbeat by webhook (the machine and Alertmanager are alive) | every 2 minutes | [0012](decisions/0012-observability.md) |
 | Heartbeat by mail through Brevo (the mail path works) | about every 6 hours (4 mails a day, counted in the 300-a-day budget) | [0012](decisions/0012-observability.md) |
@@ -55,7 +57,7 @@ One table for every automatic job and alert of the integrated host (`nixos/`), r
 
 | What | When | Notes |
 |---|---|---|
-| Dependabot's pull requests (`flake.lock`, Actions) and the container pins, which are by hand | weekly | my weekly look at the pull requests, the version watch and the exposed services' advisories |
-| Deploys | monthly, or when a serious advisory lands | by me, after the checks, with a ZFS snapshot of the two datasets first |
+| Dependabot's pull requests that were not merged by themselves (minor and major releases, the other inputs, the Actions) | weekly | with the version watch; the advisories arrive by themselves |
+| Deploys of my own changes | when they are ready | the second merge, after the checks |
 | The full restore drill | before each release move, after changes to storage, backup, database or Incus modules, and once a quarter | on my workstation |
 | Move to the next NixOS release | within weeks of its release, before the running one ends (26.11 ends on 2027-06-30) | the same pipeline: the lab gate and the restore drill on a branch, the pin pull request, the backups first, then the reboot and the collation step of [ADR 0018](decisions/0018-deploys-by-the-server.md) |

@@ -1,0 +1,29 @@
+# Dependabot's pull requests that .github/safe-update.py accepts are merged by themselves, once the check the ruleset requires (flake-check) is green (docs/decisions/0025).
+# The script that judges is the one of `main`, not the pull request's.
+name: automerge
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  automerge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: merge it if it is safe, take the merge back if it no longer is
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.html_url }}
+        run: |
+          git show "$BASE:.github/safe-update.py" > "$RUNNER_TEMP/safe-update.py"
+          if python3 -I "$RUNNER_TEMP/safe-update.py" "$BASE" "$HEAD"; then gh pr merge --auto --squash "$PR"
+          else gh pr merge --disable-auto "$PR" || true
+          fi

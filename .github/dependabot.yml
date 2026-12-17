@@ -1,11 +1,17 @@
-# Dependency updates by GitHub's own Dependabot: no second account, no token, nothing running on the server (docs/decisions/0018-deploys-by-the-server.md, section 10).
-# `flake.lock` (the Nix ecosystem) and the Actions that the `check` workflow pins by commit. The container pins in the Nix modules are not covered: Dependabot does not read them,
-# and the version watch (ADR 0017) tells me when one has a new release.
+# Dependency updates by GitHub's own Dependabot: no second account, no token, nothing running on the server (docs/decisions/0025-unattended-updates.md).
+# What is safe is merged by itself (workflows/automerge.yml); everything else waits for me.
 version: 2
 updates:
   - package-ecosystem: "nix"
     directory: "/nixos"
-    schedule: { interval: "weekly", day: "monday", time: "04:30", timezone: "Europe/Rome" }
+    schedule: { interval: "cron", cronjob: "30 4 * * *", timezone: "Europe/Rome" }   # every day (`daily` means Monday to Friday)
+    cooldown: { default-days: 0 }   # a channel that its own tests have passed: a security fix is not kept waiting (the default is three days)
+    open-pull-requests-limit: 5
+  - package-ecosystem: "docker"   # the container pins (nixos/images/Dockerfile); the default cooldown of three days stays: a bad image is usually withdrawn within it
+    directory: "/nixos/images"
+    schedule: { interval: "cron", cronjob: "30 4 * * *", timezone: "Europe/Rome" }
+    groups:
+      immich: { patterns: [ "immich-app/*" ] }   # the server and its machine learning move together
     open-pull-requests-limit: 5
   - package-ecosystem: "github-actions"
     directory: "/"
