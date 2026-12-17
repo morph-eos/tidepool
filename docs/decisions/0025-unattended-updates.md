@@ -25,7 +25,7 @@ The pieces of [ADR 0018](0018-deploys-by-the-server.md) pull, back up and switch
 ## Decision
 
 - **Dependabot, every day.** `flake.lock` from the `nixos-26.11-small` channel (the one that gets security fixes first), with no cooldown; the container pins from `nixos/images/Dockerfile`, with the default three days.
-- **Merged by itself** when [`.github/safe-update.py`](../../.github/safe-update.py) accepts the change: only the revision of nixpkgs, or only image pins that move to a new digest or a patch release (for Jellyfin, a point release). GitHub's auto-merge then waits for `flake-check`.
+- **Merged by itself** when [`.github/safe-update.py`](../../.github/safe-update.py) accepts the change: only the revision of nixpkgs, or only image pins that move to a new digest or a patch release (for Jellyfin, a point release), each new image built after the one it replaces: a tag can point back to an older image than the pinned digest, so "same tag, new digest" does not mean newer. GitHub's auto-merge then waits for `flake-check`.
 - **Deployed by itself** when every public commit since the deployed revision is Dependabot's: the private repository's `bump-public.yml` merges its own pull request. A change of mine still takes the two merges.
 - **Advisories by mail:** Prometheus reads, through the JSON exporter it already runs, the advisories the projects publish on GitHub (high and critical) and CISA's list of vulnerabilities exploited in the wild (the vendors of what runs here); a new entry is a mail at once.
 
