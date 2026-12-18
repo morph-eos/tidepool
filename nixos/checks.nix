@@ -139,6 +139,9 @@ in
 
   # what may be merged without me (ADR 0025): the script's own cases, and every container is pinned by digest
   updates = assert lib.all (c: lib.hasInfix "@sha256:" c.image) (lib.attrValues withJellyfin.virtualisation.oci-containers.containers);
+    # an update of one of Immich's two images alone must not be mergeable, by hand either (Dependabot proposes one alone when the registry refuses it the other)
+    assert let images = import ./images { inherit lib; }; tag = i: lib.head (builtins.match "[^:]+:([^@]+)@.*" i);
+      in lib.assertMsg (tag images.immich-server == tag images.immich-machine-learning) "Immich's server and machine learning are at different versions (nixos/images/Dockerfile)";
     pkgs.runCommand "updates" { nativeBuildInputs = [ pkgs.python3 ]; } ''
       python3 -I ${root}/.github/safe-update.py --selftest
       touch $out
