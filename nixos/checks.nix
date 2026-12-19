@@ -139,6 +139,9 @@ in
 
   # what may be merged without me (ADR 0025): the script's own cases, and every container is pinned by digest
   updates = assert lib.all (c: lib.hasInfix "@sha256:" c.image) (lib.attrValues withJellyfin.virtualisation.oci-containers.containers);
+    # an update of one of Immich's two images alone must not be mergeable, by hand either (Dependabot proposes one alone when the registry refuses it the other)
+    assert let images = import ./images { inherit lib; }; tag = i: lib.head (builtins.match "[^:]+:([^@]+)@.*" i);
+      in lib.assertMsg (tag images.immich-server == tag images.immich-machine-learning) "Immich's server and machine learning are at different versions (nixos/images/Dockerfile)";
     pkgs.runCommand "updates" { nativeBuildInputs = [ pkgs.python3 ]; } ''
       python3 -I ${root}/.github/safe-update.py --selftest
       touch $out
@@ -220,9 +223,16 @@ in
   '';
 
   # the shell that is meant to be run (the template's tools, the CI's scripts, the gate and the lab checks it runs): no warning from shellcheck
+  # the health check of a deploy (ADR 0025), with every command it calls faked: what it forgives, what it rolls back, what it refuses to roll back
+  health = assert lib.assertMsg (lib.any (lib.hasSuffix "/status.php") base.tidepool.deploy.health.urls) "the health check of a deploy is given no address to ask";
+    pkgs.runCommand "health" { nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.gnugrep pkgs.diffutils pkgs.jq ]; } ''
+    bash ${./modules/health-guard.test.sh} ${./modules/health-guard.sh}
+    touch $out
+  '';
+
   shell = pkgs.runCommand "shell" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
     cd ${root}
-    shellcheck -S warning -x nixos/floppy/jellyfin-link/*.sh nixos/jellyfin/sso/*.sh private-repo-template/tools/*.sh .github/scripts/*.sh lab/gate.sh lab/smoke-test.sh lab/brand-test.sh lab/brand-check.sh lab/compute-names.sh nixos/modules/wifi-watchdog.sh
+    shellcheck -S warning -x nixos/floppy/jellyfin-link/*.sh nixos/jellyfin/sso/*.sh private-repo-template/tools/*.sh .github/scripts/*.sh lab/gate.sh lab/smoke-test.sh lab/brand-test.sh lab/brand-check.sh lab/compute-names.sh nixos/modules/wifi-watchdog.sh nixos/modules/health-guard.sh
     touch $out
   '';
 
