@@ -12,7 +12,7 @@ One table for every automatic job and alert of the integrated host (`nixos/`), r
 | PostgreSQL WAL archiving (pgBackRest) | continuous, at most 30 s behind (`archive_timeout`) | | [0004](decisions/0004-backup.md) |
 | pgBackRest differential backup | Monday to Saturday, 03:00 | | [0004](decisions/0004-backup.md) |
 | pgBackRest full backup | Sunday, 03:00 | two full backups kept, so a point-in-time restore reaches back **7 to 14 days** | [0004](decisions/0004-backup.md) |
-| borgmatic checks: repository, extraction, **every byte of every archive**, on both repositories | **Sunday, 04:30** plus a random delay of a few minutes and the package's one-minute start delay; if the machine was off, at the next boot | the only schedule of the checks; the hourly Borg jobs wait for the lock meanwhile | [0015](decisions/0015-backup-verification.md) |
+| borgmatic checks: repository, extraction, **every byte of every archive**, on both repositories | **Sunday, 00:30** plus a random delay of a few minutes and the package's one-minute start delay; if the machine was off, at the next boot | the only schedule of the checks; the hourly Borg jobs wait for the lock meanwhile | [0015](decisions/0015-backup-verification.md) |
 | Restore test of the databases (`pgbackrest-restore-test`) | monthly, plus up to 6 hours of random delay; at the next boot if missed | restores the latest backup into a scratch copy, checks it, deletes it | [0015](decisions/0015-backup-verification.md) |
 | ZFS scrub of the SSD pool | monthly, plus up to 6 hours of random delay | | [0005](decisions/0005-storage-layout-and-filesystem.md) |
 | ZFS pool trim, `fstrim` | weekly | | [0005](decisions/0005-storage-layout-and-filesystem.md) |
@@ -50,7 +50,7 @@ One table for every automatic job and alert of the integrated host (`nixos/`), r
 ## Why the pieces fit (the checks made on 2026-10-03)
 
 - **Files and database restore to the same moment:** hourly files for 3 days, daily files for 14 days, and the database reaches back 7 to 14 days: the file history is never shorter than the database's by more than the hour-to-day step.
-- **The Sunday sequence:** pgBackRest's full backup at 03:00 and the borgmatic checks at 04:30 touch the same large disk; the hourly Borg jobs queue behind the checks for as long as they last. **Not measured on real data.**
+- **The Sunday sequence:** the borgmatic checks start at 00:30 and pgBackRest's full backup follows at 03:00 on the same large disk (the checks run at a low I/O priority); the hourly Borg jobs queue behind the checks for as long as they last, which is why they start early: most of a long check falls in the night. **Not measured on real data.**
 - **Every "stale" threshold is longer than the longest legitimate gap** of its timer (the certificate rule was 2 days and wrong: two runs can be almost 48 hours apart).
 - **A long wait is not allowed to hide a hang:** the jobs wait 12 hours, and an 8-hour run warns.
 
