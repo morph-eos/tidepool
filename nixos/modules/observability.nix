@@ -50,9 +50,9 @@ let
       - alert: PostgresArchiveFailing
         expr: increase(pg_stat_archiver_failed_count[1h]) > 0
         labels: { severity: critical }
-      # a backup timer that has not fired (a never-triggered timer reads 0, hence the "machine up longer than the window" guard)
+      # a backup timer that has not fired (a never-triggered timer reads 0, hence the "machine up longer than the window" guard). Not while a borgmatic check runs, nor in the 90 minutes after it: the check holds the repository's lock, the hourly job waits for it, and a timer does not fire again while its job is still running, so it looks stale for hours without being so. A check that hangs is BackupJobRunningLong's
       - alert: BorgBackupStale
-        expr: (time() - node_systemd_timer_last_trigger_seconds{name=~"borgbackup-job-.*\\.timer"} > 14400) and on() (time() - node_boot_time_seconds > 14400)
+        expr: (time() - node_systemd_timer_last_trigger_seconds{name=~"borgbackup-job-.*\\.timer"} > 14400) and on() (time() - node_boot_time_seconds > 14400) unless on() (max(max_over_time(node_systemd_unit_state{name="borgmatic.service", state=~"active|activating"}[90m])) == 1)
         labels: { severity: critical }
       # the copy to Proton Drive (offsite.nix): the unit failing is UnitFailed; this is for a timer that stopped firing. Three days: a copy runs every night
       - alert: ProtonOffsiteStale
@@ -74,9 +74,9 @@ let
         expr: (time() - tidepool_backup_last_success_timestamp_seconds) > on(unit) tidepool_backup_max_age_seconds
         labels: { severity: critical }
         annotations: { summary: "{{ $labels.unit }} has not ended well for longer than it may" }
-      # a backup unit that has been running for hours: a first backup of a very large library (the first Proton upload, about 30 hours, warns too: expected), or a check that hangs while the backups wait for it (they wait up to 12 hours)
+      # a backup unit that has been running for hours (a one-shot unit such as borgmatic's reads "activating" while it runs, not "active"): a first backup of a very large library (the first Proton upload, about 30 hours, warns too: expected), or a check that hangs while the backups wait for it (they wait up to 12 hours)
       - alert: BackupJobRunningLong
-        expr: node_systemd_unit_state{name=~"borgbackup-job-.*\\.service|borgmatic\\.service|pgbackrest-restore-test\\.service|proton-offsite-sync\\.service", state="active"} == 1
+        expr: node_systemd_unit_state{name=~"borgbackup-job-.*\\.service|borgmatic\\.service|pgbackrest-restore-test\\.service|proton-offsite-sync\\.service", state=~"active|activating"} == 1
         for: ${if cfg.lab then "2m" else "8h"}
         labels: { severity: warning }
         annotations: { summary: "{{ $labels.name }} has been running for a long time" }
