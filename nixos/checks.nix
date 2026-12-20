@@ -137,6 +137,14 @@ in
     touch $out
   '';
 
+  # the backup alerts of observability.nix against their unit test: a borgmatic check holds the repository's lock for hours and must not make the hourly timers look stale, and it must itself warn after 8 hours
+  alert-rules = pkgs.runCommand "alert-rules" { nativeBuildInputs = [ pkgs.prometheus.cli ]; } ''
+    cp ${builtins.head self.nixosConfigurations.tidepool.config.services.prometheus.ruleFiles} rules.yml
+    cp ${./modules/observability.test.yml} observability.test.yml
+    promtool test rules observability.test.yml
+    touch $out
+  '';
+
   # what may be merged without me (ADR 0025): the script's own cases, and every container is pinned by digest
   updates = assert lib.all (c: lib.hasInfix "@sha256:" c.image) (lib.attrValues withJellyfin.virtualisation.oci-containers.containers);
     # an update of one of Immich's two images alone must not be mergeable, by hand either (Dependabot proposes one alone when the registry refuses it the other)

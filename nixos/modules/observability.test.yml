@@ -1,0 +1,45 @@
+# promtool test for the backup alerts of observability.nix (rules extracted by the `alert-rules` check in checks.nix):
+# a borgmatic check holds the repository's lock for hours, the hourly Borg job waits for it and its timer cannot fire again meanwhile.
+# Series every 5 minutes. The timer last fired at t=0 and never again (the worst case), the machine booted at t=0.
+rule_files: [rules.yml]
+evaluation_interval: 5m
+tests:
+# a check runs from t=0 to t=9h (a one-shot unit reads "activating" while it runs): no stale alert meanwhile or for 90 minutes after it, then the alert
+- interval: 5m
+  input_series:
+  - series: 'node_systemd_timer_last_trigger_seconds{name="borgbackup-job-everything.timer"}'
+    values: '0x250'
+  - series: 'node_boot_time_seconds'
+    values: '0x250'
+  - series: 'node_systemd_unit_state{name="borgmatic.service",state="activating"}'
+    values: '1x108 0x142'
+  - series: 'node_systemd_unit_state{name="borgmatic.service",state="inactive"}'
+    values: '0x108 1x142'
+  alert_rule_test:
+  - { eval_time: 3h, alertname: BorgBackupStale, exp_alerts: [] }
+  - { eval_time: 6h, alertname: BorgBackupStale, exp_alerts: [] }
+  - { eval_time: 10h, alertname: BorgBackupStale, exp_alerts: [] }
+  - eval_time: 11h
+    alertname: BorgBackupStale
+    exp_alerts:
+    - exp_labels: { severity: critical, name: borgbackup-job-everything.timer }
+  # the check itself is a warning after 8 hours (it read "activating", which the rule did not match before)
+  - { eval_time: 7h, alertname: BackupJobRunningLong, exp_alerts: [] }
+  - eval_time: 9h
+    alertname: BackupJobRunningLong
+    exp_alerts:
+    - exp_labels: { severity: warning, name: borgmatic.service, state: activating }
+      exp_annotations: { summary: "borgmatic.service has been running for a long time" }
+# no check running: a timer silent for four hours is stale, as before
+- interval: 5m
+  input_series:
+  - series: 'node_systemd_timer_last_trigger_seconds{name="borgbackup-job-everything.timer"}'
+    values: '0x100'
+  - series: 'node_boot_time_seconds'
+    values: '0x100'
+  alert_rule_test:
+  - { eval_time: 3h, alertname: BorgBackupStale, exp_alerts: [] }
+  - eval_time: 5h
+    alertname: BorgBackupStale
+    exp_alerts:
+    - exp_labels: { severity: critical, name: borgbackup-job-everything.timer }
