@@ -101,7 +101,7 @@ in
     immich-server = {
       image = images.immich-server;
       environment = dbEnv // { IMMICH_MACHINE_LEARNING_URL = "http://127.0.0.1:3003"; IMMICH_HOST = "127.0.0.1"; IMMICH_CONFIG_FILE = "/etc/immich/config.json"; };
-      volumes = [ "/srv/data/immich/upload:/data" "/run/postgresql:/run/postgresql" "${config.sops.templates."immich-config.json".path}:/etc/immich/config.json:ro" ] ++ lib.mapAttrsToList (inside: outside: "${outside}:${inside}:ro") cfg.services.immich.externalLibraries;
+      volumes = [ "/srv/data/immich/upload:/data" "/srv/data/immich/cache:/cache" "/run/postgresql:/run/postgresql" "${config.sops.templates."immich-config.json".path}:/etc/immich/config.json:ro" ] ++ lib.mapAttrsToList (inside: outside: "${outside}:${inside}:ro") cfg.services.immich.externalLibraries;
       dependsOn = [ "immich-redis" ];
       extraOptions = [ "--network=host" ] ++ lib.optional (!cfg.lab) "--device=/dev/dri";
     };
@@ -124,7 +124,7 @@ in
 
   systemd.tmpfiles.rules = lib.mapAttrsToList (_: outside: "d ${outside} 0755 root root -") cfg.services.immich.externalLibraries ++ [
     # the photos and the media server's database (password hashes, API keys) are for the containers, which run as root: closed to every other local user, the TV session's included (ADR 0022)
-    "d /srv/data/immich 0700 root root -" "d /srv/data/immich/upload 0700 root root -" "d /srv/data/immich/model-cache 0700 root root -"
+    "d /srv/data/immich 0700 root root -" "d /srv/data/immich/upload 0700 root root -" "d /srv/data/immich/model-cache 0700 root root -" "d /srv/data/immich/cache 0700 root root -"
     "d /srv/data/jellyfin 0700 root root -" "d /srv/data/jellyfin/config 0700 root root -" "d /srv/data/jellyfin/cache 0700 root root -"
     "d /srv/data/webdav 0750 nginx nginx -" "d /srv/data/webdav/.tmp 0750 nginx nginx -"
   ];
