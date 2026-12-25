@@ -85,4 +85,4 @@ On the real machine two things run on a timer and need no one ([ADR 0015](decisi
 
 ## F. On the real machine, what this does not tell you yet
 
-The timings on about 150 GB, the offsite restore, the real disk layout (UEFI, LUKS with the TPM, lanzaboote), the real certificates, mail and heartbeat, the GPU containers. They are in [the pending list](pending.md).
+The timings on about 150 GB, the offsite restore, the real disk layout (UEFI, LUKS with the TPM, lanzaboote), the real certificates, mail and heartbeat, the GPU containers. What is still open of these is in [the pending list](pending.md).

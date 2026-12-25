@@ -6,8 +6,8 @@
 34 shell scripts and a Docker Compose file (**v0**, archived in the tag `v0`). This repository is its **re-engineering**: the whole host described as a
 **NixOS flake**, built one decided phase at a time, and **proved in throwaway virtual machines** before anything touches the real machine.
 
-> **Status.** Everything here has been built and tested **in the lab**. **Nothing is deployed to the real machine yet.** What the lab cannot show (firmware and TPM,
-> a real radio, the GPU, real certificates, mail, timings on the real data) is listed in [docs/pending.md](docs/pending.md).
+> **Status.** Each part is built and tested in virtual machines first, then deployed to the real machine. What is still to be checked or decided is listed in
+> [docs/pending.md](docs/pending.md).
 
 ## What is where
 
@@ -85,8 +85,7 @@ lab/restore-drill.sh all                                                # seed, 
 
 ## What is not done
 
-- **It is not deployed.** The first deployment still needs a few things done on the machine itself ([docs/pending.md](docs/pending.md)): the firmware and Secure Boot setup, the disks, the private repository and its tokens, the first kernel update at the console.
-- **Only the real machine can answer** the open questions listed there: the TPM and firmware, the radio, the GPU containers, real certificates and mail, and the timings on the real data.
+- **Some things are still unproven or undecided**: they are listed in [docs/pending.md](docs/pending.md).
 - **The old scripts are an archive**, in the tag `v0` only: anonymized (addresses are documentation addresses) and not re-tested after that.
 
 ## License
