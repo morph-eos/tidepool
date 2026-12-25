@@ -1,6 +1,6 @@
 # The container images of the machine, one pin per line: `FROM <repository>:<tag>@<digest> AS <name>`. Nothing is built from this file.
 # It has this shape because Dependabot reads it (.github/dependabot.yml) and moves tags and digests by itself; the modules read it through ./default.nix.
-FROM docker.io/valkey/valkey:9.2.2-trixie@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91 AS valkey
+FROM docker.io/valkey/valkey:9.2.2-trixie@sha256:4f4df4329a2987d49cc51196136f523cbba2f8bd331cca23a7d85ca058e2d28d AS valkey
 FROM ghcr.io/immich-app/immich-server:v3.4.3@sha256:28d427a66d98fd2812211fb596639eab213d3450472b458601cf8de8d2e81440 AS immich-server
 FROM ghcr.io/immich-app/immich-machine-learning:v3.4.3@sha256:a8a8c972335745250e80b45d4bbaa5f011c3d66f17729f4ecb0ce9147d07525d AS immich-machine-learning
 FROM docker.io/jellyfin/jellyfin:12.4@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771 AS jellyfin
