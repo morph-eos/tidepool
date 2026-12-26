@@ -13,6 +13,7 @@ import argparse
 import json
 import subprocess
 import sys
+import time
 
 DJANGO = r'''
 import json
@@ -38,6 +39,16 @@ print("floppy-accounts: made %%d, linked %%d, of %%d Nextcloud users" %% (made, 
 '''
 
 
+def ready(podman, container, tries=30, pause=10):
+    """True once Floppy's database migrations are all applied: after an update the container runs while they still do."""
+    for attempt in range(tries):
+        if attempt:
+            time.sleep(pause)
+        if subprocess.run([podman, "exec", container, "python", "manage.py", "migrate", "--check"], capture_output=True).returncode == 0:
+            return True
+    return False
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--occ", required=True)
@@ -55,6 +66,8 @@ def main():
     if a.dry_run:
         print(f"{len(users)} enabled Nextcloud users: {', '.join(u['id'] for u in users)}")
         return
+    if not ready(a.podman, a.container):
+        sys.exit("Floppy is still not ready: its database migrations are not all applied after five minutes")
     r = subprocess.run([a.podman, "exec", "-i", a.container, "python", "manage.py", "shell"], input=DJANGO % json.dumps(users), capture_output=True, text=True)
     lines = [l for l in r.stdout.splitlines() if l.startswith("floppy-accounts:")]
     if r.returncode != 0 or not lines:
