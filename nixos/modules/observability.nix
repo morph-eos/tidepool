@@ -74,9 +74,21 @@ let
         expr: (time() - tidepool_backup_last_success_timestamp_seconds) > on(unit) tidepool_backup_max_age_seconds
         labels: { severity: critical }
         annotations: { summary: "{{ $labels.unit }} has not ended well for longer than it may" }
-      # a backup unit that has been running for hours (a one-shot unit such as borgmatic's reads "activating" while it runs, not "active"): a first backup of a very large library (the first Proton upload, about 30 hours, warns too: expected), or a check that hangs while the backups wait for it (they wait up to 12 hours)
+      # a backup unit that has been running for too long (a one-shot unit such as borgmatic's reads "activating" while it runs, not "active"). Three limits, each above the longest legitimate run of its units:
+      # the weekly check reads every byte of both repositories and lasts longer than a working night (14 hours); a Borg job waits for the check of its own repository, at most 12 hours (backup.nix), so its
+      # warning comes before it gives up (10 hours); the restore test and the Proton Drive copy stay at 8 hours (a first upload of a day or more warns too: expected)
       - alert: BackupJobRunningLong
-        expr: node_systemd_unit_state{name=~"borgbackup-job-.*\\.service|borgmatic\\.service|pgbackrest-restore-test\\.service|proton-offsite-sync\\.service", state=~"active|activating"} == 1
+        expr: node_systemd_unit_state{name=~"borgmatic\\.service", state=~"active|activating"} == 1
+        for: ${if cfg.lab then "2m" else "14h"}
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.name }} has been running for a long time" }
+      - alert: BackupJobRunningLong
+        expr: node_systemd_unit_state{name=~"borgbackup-job-.*\\.service", state=~"active|activating"} == 1
+        for: ${if cfg.lab then "2m" else "10h"}
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.name }} has been running for a long time" }
+      - alert: BackupJobRunningLong
+        expr: node_systemd_unit_state{name=~"pgbackrest-restore-test\\.service|proton-offsite-sync\\.service", state=~"active|activating"} == 1
         for: ${if cfg.lab then "2m" else "8h"}
         labels: { severity: warning }
         annotations: { summary: "{{ $labels.name }} has been running for a long time" }

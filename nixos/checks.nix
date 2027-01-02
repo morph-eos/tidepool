@@ -137,7 +137,7 @@ in
     touch $out
   '';
 
-  # the backup alerts of observability.nix against their unit test: a borgmatic check holds the repository's lock for hours and must not make the hourly timers look stale, and it must itself warn after 8 hours
+  # the backup alerts of observability.nix against their unit test: a borgmatic check holds the repository's lock for hours and must not make the hourly timers look stale, and it must itself warn after 14 hours
   alert-rules = pkgs.runCommand "alert-rules" { nativeBuildInputs = [ pkgs.prometheus.cli ]; } ''
     cp ${builtins.head self.nixosConfigurations.tidepool.config.services.prometheus.ruleFiles} rules.yml
     cp ${./modules/observability.test.yml} observability.test.yml
