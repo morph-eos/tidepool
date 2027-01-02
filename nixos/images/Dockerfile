@@ -4,4 +4,4 @@ FROM docker.io/valkey/valkey:9.2.2-trixie@sha256:4f4df4329a2987d49cc51196136f523
 FROM ghcr.io/immich-app/immich-server:v4.0.1@sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907 AS immich-server
 FROM ghcr.io/immich-app/immich-machine-learning:v4.0.1@sha256:0d8d2f2fcb6da353f4b1ed033300f96748b4a22153bea0d7c47f95053637ccc5 AS immich-machine-learning
 FROM docker.io/jellyfin/jellyfin:12.4@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771 AS jellyfin
-FROM ghcr.io/dannyvfilms/floppy:26.12.31@sha256:4b874dd74a05e534c89f33efb837ef536a029a485f9e05e1cb35ce853f1fd97b AS floppy
+FROM ghcr.io/dannyvfilms/floppy:26.12.31@sha256:7f928f368a5f42d53fd769e6ad727315ab1f60d84441ca98c053341290404b4f AS floppy
