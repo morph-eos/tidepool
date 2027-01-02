@@ -53,6 +53,9 @@ let cfg = config.tidepool.nas; lan = config.tidepool.lanInterface; in
       serviceConfig = { Restart = "on-failure"; RestartSec = "10s"; };
       startLimitIntervalSec = 0;   # keep trying: the address will come
     });
+    # a start that ended at once can leave avahi's PID file behind, and the daemon cannot remove it itself (as root it has no right to write in its own folder): every later start then fails, and with it every switch of the system.
+    # systemd runs one instance only, so the file is stale at every start; `+` runs the removal outside the unit's restrictions
+    systemd.services.avahi-daemon.serviceConfig.ExecStartPre = "+${pkgs.coreutils}/bin/rm -f /run/avahi-daemon/pid";
     environment.systemPackages = [ pkgs.samba ];
   };
 }

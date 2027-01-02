@@ -23,11 +23,32 @@ tests:
     alertname: BorgBackupStale
     exp_alerts:
     - exp_labels: { severity: critical, name: borgbackup-job-everything.timer }
-  # the check itself is a warning after 8 hours (it read "activating", which the rule did not match before)
-  - { eval_time: 7h, alertname: BackupJobRunningLong, exp_alerts: [] }
-  - eval_time: 9h
+  # the check itself is a warning after 14 hours (it read "activating", which the rule did not match before)
+  - { eval_time: 9h, alertname: BackupJobRunningLong, exp_alerts: [] }
+# a check that does not end: the warning comes between 13 and 15 hours. A Borg job waiting for it: between 9 and 11
+- interval: 5m
+  input_series:
+  - series: 'node_systemd_unit_state{name="borgmatic.service",state="activating"}'
+    values: '1x200'
+  - series: 'node_systemd_unit_state{name="borgbackup-job-everything.service",state="active"}'
+    values: '1x200'
+  alert_rule_test:
+  - { eval_time: 9h, alertname: BackupJobRunningLong, exp_alerts: [] }
+  - eval_time: 11h
     alertname: BackupJobRunningLong
     exp_alerts:
+    - exp_labels: { severity: warning, name: borgbackup-job-everything.service, state: active }
+      exp_annotations: { summary: "borgbackup-job-everything.service has been running for a long time" }
+  - eval_time: 13h
+    alertname: BackupJobRunningLong
+    exp_alerts:
+    - exp_labels: { severity: warning, name: borgbackup-job-everything.service, state: active }
+      exp_annotations: { summary: "borgbackup-job-everything.service has been running for a long time" }
+  - eval_time: 15h
+    alertname: BackupJobRunningLong
+    exp_alerts:
+    - exp_labels: { severity: warning, name: borgbackup-job-everything.service, state: active }
+      exp_annotations: { summary: "borgbackup-job-everything.service has been running for a long time" }
     - exp_labels: { severity: warning, name: borgmatic.service, state: activating }
       exp_annotations: { summary: "borgmatic.service has been running for a long time" }
 # no check running: a timer silent for four hours is stale, as before
